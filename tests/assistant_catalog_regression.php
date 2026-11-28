@@ -36,6 +36,21 @@ check($action['compare']===[1,2,3],'Deve selecionar as três marcas e excluir 53
 $answer=assistant_local_answer($question,['analytics'=>['answer'=>'Resposta incorreta de frota','title'=>'Frota']],$action);
 check(!str_contains($answer['answer'],'Resposta incorreta'),'Catálogo deve prevalecer sobre contexto de frota.');
 check(str_contains($answer['answer'],'540 cv'),'Resposta deve identificar potência.');
+$scania=array_replace($rows[1],['nome'=>'R 540 A 6x4 NZ (plus) 540 cv','potencia'=>'540 hp @ 1.800 rpm','especificacoes'=>'{"configuracao":"Cabine R; configuração conforme aplicação"}']);
+$mixedUnits=new CatalogFixturePDO([$rows[0],$scania,$rows[2],$rows[3]]);
+$mixedAction=assistant_catalog_action($mixedUnits,$question);
+check($mixedAction['compare']===[1,2,3]&&$mixedAction['missing_note']==='','Busca por 540 cv deve incluir as três marcas, inclusive o Scania cadastrado em hp.');
+check($mixedAction['models'][1]['power']==='540 hp @ 1.800 rpm','Manter hp e RPM na resposta, sem reescrever o cadastro como cv.');
+$mixedAnswer=assistant_local_answer($question,[],$mixedAction);
+check(str_contains($mixedAnswer['answer'],'540 hp @ 1.800 rpm')&&str_contains($mixedAnswer['answer'],'sem converter'),'Explicar a correspondência nominal e mostrar a unidade original.');
+$hpQuestion=str_replace('540 cv','540 HP',$question);
+$hpAction=assistant_catalog_action($mixedUnits,$hpQuestion);
+check($hpAction['compare']===[1,2,3]&&$hpAction['criteria']==='6x4 · 540 hp','Busca por hp também deve cruzar unidades e manter hp no critério.');
+$differentPower=array_replace($scania,['potencia'=>'530 hp @ 1.800 rpm']);
+check(assistant_catalog_action(new CatalogFixturePDO([$differentPower]),'Comparar Scania 6x4 de 540 cv')['models']===[],'Não substituir a potência em hp pelo número no nome.');
+$dualRating=array_replace($scania,['potencia'=>'540 hp / 548 cv']);
+check(assistant_catalog_action(new CatalogFixturePDO([$dualRating]),'Comparar Scania 6x4 de 540 cv')['models']===[],'Com ambas as unidades disponíveis, comparar a unidade solicitada.');
+check(assistant_catalog_action(new CatalogFixturePDO([$dualRating]),'Comparar Scania 6x4 de 540 hp')['compare']===[2],'Usar a potência em hp quando solicitada e cadastrada explicitamente.');
 $partial=assistant_catalog_action(new CatalogFixturePDO([$rows[2]]),$question);
 check(str_contains($partial['missing_note'],'VWCO')&&str_contains($partial['missing_note'],'SCANIA'),'Deve informar marcas sem correspondência.');
 $none=assistant_catalog_action($pdo,'Comparar modelos vwco 6x4 de 900 cv');
@@ -62,7 +77,9 @@ foreach([
 foreach([
  ['potência cadastrada vence o nome',['potencia'=>'530 cv']],
  ['potência decimal distinta',['potencia'=>'540,5 cv']],
+ ['potência decimal em hp distinta',['potencia'=>'540,5 hp']],
  ['kW não é cv',['potencia'=>'540kW']],
+ ['RPM não é potência',['potencia'=>'540 rpm']],
  ['tração cadastrada vence o nome',['especificacoes'=>'{"configuracao":"6x2"}']],
  ['número arbitrário de outro modelo',['nome'=>'Meteor série 540 6x4','potencia'=>null]],
 ] as [$label,$changes]){
@@ -74,4 +91,4 @@ $catalogMaster=false;
 check($find($meteor)['compare']===[1,2,3],'Comparação deve funcionar para usuário com marcas autorizadas.');
 $catalogAllowed=false;
 check(assistant_catalog_action($pdo,$question)===null,'Perfil sem acesso não deve consultar o catálogo.');
-echo "OK: catálogo local — VWCO/Volkswagen, Meteor 29.540, fontes de potência e tração, divergências e escopo.\n";
+echo "OK: catálogo local — VWCO, Scania e IVECO, filtros cv/hp, tração, divergências e escopo.\n";

@@ -38,7 +38,55 @@
  };
  cards.forEach(card=>card.querySelector('[data-catalog-spec]')?.addEventListener('click',()=>showSpecifications(models.get(card.dataset.modelId))));
  const comparisonRows=[['Marca','marca'],['Família','familia'],['Tipo de veículo','Tipo de veículo'],['Preço oficial','preco'],['Referência do preço','preco_variante'],['Motor','motor'],['Potência','potencia'],['Torque','torque'],['Transmissão','transmissao'],['PBT','pbt'],['PBTC','pbtc'],['Relação de redução','relacao_reducao'],['Entre-eixos','Entre-eixos'],['Energia','Energia'],['Configuração / tração','Configuração'],['Tipo de carroceria','Tipo de carroceria'],['Norma de emissões','Norma de emissões'],['Bateria','Bateria'],['Autonomia','Autonomia'],['Carregamento','Carregamento'],['Capacidade de passageiros','Capacidade de passageiros'],['Comprimento','Comprimento'],['Mercado / aplicação','Mercado']];
- const showComparison=()=>{const chosen=Array.from(selected).map(id=>models.get(id)).filter(Boolean);if(chosen.length<2)return;const wrap=document.querySelector('[data-comparison-table]'),table=document.createElement('table');table.className='comparison-table';table.style.setProperty('--comparison-count',String(chosen.length));const thead=document.createElement('thead'),headRow=document.createElement('tr'),blank=document.createElement('th');blank.textContent='Especificação';headRow.append(blank);chosen.forEach(data=>{const th=document.createElement('th'),box=document.createElement('div');box.className='comparison-model-head';if(data.imagem){const img=document.createElement('img');img.src=data.imagem;img.alt='';box.append(img)}else{const ph=document.createElement('span');ph.className='comparison-placeholder';ph.innerHTML='<i class="bi bi-truck-front"></i>';box.append(ph)}const familyName=document.createElement('span');familyName.textContent=`${data.marca} · ${data.familia}`;const name=document.createElement('strong');name.textContent=data.nome;box.append(familyName,name);th.append(box);headRow.append(th)});thead.append(headRow);table.append(thead);const tbody=document.createElement('tbody');comparisonRows.forEach(([label,key])=>{const values=chosen.map(data=>data[key]??data.extras?.[key]??'Não informado');const optional=!['Marca','Família','Motor','Potência','Torque','Transmissão','PBT / capacidade','Entre-eixos'].includes(label);if(optional&&values.every(value=>!value||value==='Não informado'))return;const tr=document.createElement('tr'),th=document.createElement('th');th.textContent=label;tr.append(th);values.forEach(value=>{const td=document.createElement('td');td.textContent=value||'Não informado';tr.append(td)});tbody.append(tr)});const documentRow=document.createElement('tr'),documentTitle=document.createElement('th');documentTitle.textContent='Ficha técnica';documentRow.append(documentTitle);chosen.forEach(data=>{const td=document.createElement('td');if(data.documento){const link=document.createElement('a');link.className='comparison-document';link.href=data.documento;link.target='_blank';link.rel='noopener';link.innerHTML='<i class="bi bi-file-earmark-pdf"></i> Abrir especificações';td.append(link)}else td.textContent='Não disponível';documentRow.append(td)});tbody.append(documentRow);table.append(tbody);wrap.replaceChildren(table);open('#catalog-comparison-modal')};
+ const comparisonPreviewLimit=72;
+ const renderComparisonValue=(cell,value)=>{
+   const full=String(value||'Não informado'),compact=full.replace(/\s+/gu,' ').trim(),characters=Array.from(compact);
+   if(characters.length<=comparisonPreviewLimit){cell.textContent=full;return}
+   const prefix=characters.slice(0,comparisonPreviewLimit-1).join('');
+   const boundary=prefix.lastIndexOf(' '),preview=boundary>prefix.length/2?prefix.slice(0,boundary):prefix;
+   const details=document.createElement('details'),summary=document.createElement('summary'),snippet=document.createElement('span'),show=document.createElement('span'),hide=document.createElement('span'),content=document.createElement('div');
+   details.className='comparison-value';snippet.className='comparison-value-preview';
+   show.className='comparison-value-show';hide.className='comparison-value-hide';content.className='comparison-value-full';
+   snippet.textContent=preview.trimEnd()+'…';show.textContent='Ver completo';hide.textContent='Recolher';content.textContent=full;
+   summary.append(snippet,show,hide);details.append(summary,content);cell.append(details);
+ };
+ const showComparison=()=>{
+   const chosen=Array.from(selected).map(id=>models.get(id)).filter(Boolean);
+   if(chosen.length<2)return;
+   const wrap=document.querySelector('[data-comparison-table]'),table=document.createElement('table');
+   table.className='comparison-table';table.style.setProperty('--comparison-count',String(chosen.length));
+   const columns=document.createElement('colgroup'),specColumn=document.createElement('col');
+   specColumn.className='comparison-spec-column';columns.append(specColumn);
+   chosen.forEach(()=>columns.append(document.createElement('col')));table.append(columns);
+   const thead=document.createElement('thead'),headRow=document.createElement('tr'),blank=document.createElement('th');
+   blank.scope='col';blank.textContent='Especificação';headRow.append(blank);
+   chosen.forEach(data=>{
+     const th=document.createElement('th'),box=document.createElement('div');th.scope='col';box.className='comparison-model-head';
+     if(data.imagem){const img=document.createElement('img');img.src=data.imagem;img.alt='';box.append(img)}
+     else{const ph=document.createElement('span');ph.className='comparison-placeholder';ph.innerHTML='<i class="bi bi-truck-front"></i>';box.append(ph)}
+     const familyName=document.createElement('span'),name=document.createElement('strong');
+     familyName.textContent=`${data.marca} · ${data.familia}`;name.textContent=data.nome;
+     box.append(familyName,name);th.append(box);headRow.append(th);
+   });
+   thead.append(headRow);table.append(thead);
+   const tbody=document.createElement('tbody');
+   comparisonRows.forEach(([label,key])=>{
+     const values=chosen.map(data=>data[key]??data.extras?.[key]??'Não informado');
+     const optional=!['Marca','Família','Motor','Potência','Torque','Transmissão','PBT / capacidade','Entre-eixos'].includes(label);
+     if(optional&&values.every(value=>!value||value==='Não informado'))return;
+     const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';th.textContent=label;tr.append(th);
+     values.forEach(value=>{const td=document.createElement('td');renderComparisonValue(td,value);tr.append(td)});tbody.append(tr);
+   });
+   const documentRow=document.createElement('tr'),documentTitle=document.createElement('th');
+   documentTitle.scope='row';documentTitle.textContent='Ficha técnica';documentRow.append(documentTitle);
+   chosen.forEach(data=>{
+     const td=document.createElement('td');
+     if(data.documento){const link=document.createElement('a');link.className='comparison-document';link.href=data.documento;link.target='_blank';link.rel='noopener';link.innerHTML='<i class="bi bi-file-earmark-pdf"></i> Abrir especificações';td.append(link)}
+     else td.textContent='Não disponível';
+     documentRow.append(td);
+   });
+   tbody.append(documentRow);table.append(tbody);wrap.replaceChildren(table);open('#catalog-comparison-modal');
+ };
  for(const item of models.values())for(const label of Object.keys(item.extras||{}))if(!comparisonRows.some(r=>r[0]===label))comparisonRows.push([label,label]);
  const exportActions=document.querySelector('#catalog-comparison-modal .modal-actions');for(const [format,label] of [['xlsx','Exportar Excel'],['html','Visualizar HTML']]){const button=document.createElement('button');button.type='button';button.className='btn secondary';button.textContent=label;button.addEventListener('click',()=>{const f=document.createElement('form');f.method='post';f.target='_blank';f.action=document.querySelector('[data-catalog-export-endpoint]').value;for(const [name,value] of [['csrf',document.querySelector('[data-catalog-saved]').dataset.csrf],['formato',format],...[...selected].map(id=>['modelos[]',id])]){const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;f.append(input);}document.body.append(f);f.submit();f.remove();});exportActions?.prepend(button);}
  compareButtons.forEach(button=>button.addEventListener('click',showComparison));

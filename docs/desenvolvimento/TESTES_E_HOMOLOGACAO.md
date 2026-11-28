@@ -66,6 +66,18 @@ Registre versão do código, migrations necessárias, testes executados e não e
 
 ## Regressão: comparação por potência e tração no Fale Comigo
 
-Execute `php tests/assistant_catalog_regression.php`. O teste usa dados simulados, sem banco e sem API externa. Ele verifica a lista de IDs enviados ao comparador, aliases como `VWCO` e `Volkswagen`, potência no campo principal ou nas especificações e a leitura de `29.540` como fallback explícito para a nomenclatura VWCO. Uma potência em cv cadastrada prevalece sobre o nome; kW não é tratado como cv. Mantenha os filtros de registros ativos e de marcas autorizadas.
+Execute `php tests/assistant_catalog_regression.php`. O teste usa dados simulados, sem banco e sem API externa. Ele verifica os IDs enviados ao comparador, aliases como `VWCO` e `Volkswagen`, potência no campo principal ou nas especificações e a leitura de `29.540` como fallback para a nomenclatura VWCO. A busca aceita o mesmo número em cv ou hp sem converter nem alterar a unidade cadastrada. Quando ambas as unidades constam no campo, usa a unidade solicitada. Uma potência cadastrada prevalece sobre o nome; kW e RPM não entram nesse filtro. Mantenha os filtros de registros ativos e de marcas autorizadas.
 
 Execute `php tests/assistant_response_regression.php <porta>` somente contra uma instância MariaDB/MySQL local descartável, com banco `test`. O teste cria tabelas temporárias e confirma que o mesmo contexto pode ser gravado duas vezes sem erro, mantendo interações separadas. O catálogo calcula o resultado a cada consulta; o identificador inclui o recorte comparado e o salvamento preserva respostas e estados de moderação já existentes.
+
+## Regressão: nova conversa após avaliação
+
+`php tests/assistant_session_regression.php` verifica que a avaliação é gravada antes da limpeza do estado do atendimento, com ou sem comentário. `tests/assistant_conversation_regression.cjs` simula o endpoint e verifica que **Iniciar nova conversa** reabre o menu e o campo de envio, preserva a franquia exibida e permite começar uma consulta ou um relato sem recarregar a página. Reiniciar a interface não apaga o histórico persistido.
+
+## Regressão: edição da própria conta em Usuários
+
+`php tests/user_self_edit_regression.php` verifica a listagem para um usuário não Master com permissão de visualizar e editar, com e sem empresas gerenciáveis. Somente a conta da sessão é incluída fora do filtro administrativo. `tests/user_self_edit_browser.cjs` verifica que o atalho **Editar meus dados** abre o modal preenchido e aceita uma nova senha sem enviar campos de vínculo, perfil, marca ou situação. Os testes usam dados simulados e não gravam contas.
+
+## Regressão: consulta guiada no Fale Comigo
+
+`tests/assistant_guided_regression.cjs` usa o endpoint PHP real com catálogo simulado e testa o fluxo em viewport móvel. Inclui os três segmentos, restrição de marcas por usuário, busca na lista, edição de potência, aceitação de cv/hp, ausência de resultados, abertura do comparador e consumo de uma consulta apenas ao executar a busca. Também verifica o foco em vídeos na jornada de treinamentos e a saída para consulta livre ou relato.

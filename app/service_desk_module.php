@@ -596,16 +596,13 @@ function service_desk_assistant_flow(PDO $pdo,string $question,string $inputType
     $action=trim($action);$flow=$_SESSION['service_desk_flow']??null;
     $normalizedQuestion=trim(function_exists('assistant_normalize')?assistant_normalize($question):mb_strtolower($question,'UTF-8'));
     $pendingRating=$_SESSION['assistant_rating_pending']??null;
-    if(is_array($pendingRating)&&$action===''){
-        if(trim($question)==='')return ['answer'=>'Se desejar, escreva um comentário sobre o atendimento ou escolha “Encerrar sem comentário”.','options'=>[service_desk_option('rate_skip','Encerrar sem comentário','bi-skip-forward')]];
-        service_desk_save_assistant_rating($pdo,$pendingRating,$question);
-        unset($_SESSION['assistant_rating_pending'],$_SESSION['assistant_last_interaction_id'],$_SESSION['service_desk_flow']);
-        return ['answer'=>'Obrigado pela nota e pelo comentário. Seu retorno foi registrado e o atendimento foi encerrado.','closed'=>true];
-    }
-    if(is_array($pendingRating)&&$action==='rate_skip'){
-        service_desk_save_assistant_rating($pdo,$pendingRating);
-        unset($_SESSION['assistant_rating_pending'],$_SESSION['assistant_last_interaction_id'],$_SESSION['service_desk_flow']);
-        return ['answer'=>'Obrigado pela avaliação. Atendimento encerrado. Quando precisar, é só chamar.','closed'=>true];
+    if(is_array($pendingRating)&&($action===''||$action==='rate_skip')){
+        if($action===''&&trim($question)==='')return ['answer'=>'Se desejar, escreva um comentário sobre o atendimento ou escolha “Encerrar sem comentário”.','options'=>[service_desk_option('rate_skip','Encerrar sem comentário','bi-skip-forward')]];
+        $comment=$action==='rate_skip'?'':trim($question);
+        service_desk_save_assistant_rating($pdo,$pendingRating,$comment);
+        service_desk_clear_staged_attachments();
+        unset($_SESSION['assistant_rating_pending'],$_SESSION['assistant_last_interaction_id'],$_SESSION['assistant_awaiting_close'],$_SESSION['service_desk_flow']);
+        return ['answer'=>$comment!==''?'Obrigado pela nota e pelo comentário. Seu retorno foi registrado e o atendimento foi encerrado.':'Obrigado pela avaliação. Atendimento encerrado. Quando precisar, é só chamar.','closed'=>true];
     }
     if($action===''&&is_array($flow)&&($flow['state']??'')==='confirm'){
         if(preg_match('/^(sim|pode|confirmo|envie|manda|mandar)\b/',$normalizedQuestion)){

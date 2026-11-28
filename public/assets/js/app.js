@@ -357,11 +357,19 @@ if(userAccessForm){
  const userPreview=userAccessForm.querySelector('[data-user-photo-preview]');
  const showUserPhoto=url=>{userPreview.innerHTML=url?`<img src="${url}" alt="Pré-visualização da foto">`:'<i class="bi bi-person"></i>'};
  const typeFilter=userAccessForm.querySelector('[data-user-type-filter]');
- const clientContext=userAccessForm.dataset.clientContext==='1',selfNote=userAccessForm.querySelector('[data-user-self-note]'),activeInput=userAccessForm.querySelector('[name="ativo"]');
+ const selfNote=userAccessForm.querySelector('[data-user-self-note]'),activeInput=userAccessForm.querySelector('[name="ativo"]');
  const companyGroup=row=>row.dataset.companyType==='cliente'?'cliente':'volkswagen';
  const syncMembership=row=>{const check=row.querySelector('[data-user-company-check]'),select=row.querySelector('[data-user-company-profile]'),companyType=row.dataset.companyType;select.disabled=!check.checked;select.required=check.checked;Array.from(select.options).forEach(option=>{if(!option.value)return;const type=option.dataset.profileType;option.hidden=type!=='qualquer'&&type!==companyType&&!(type==='vwco'&&companyType==='concessionaria')});if(check.checked&&select.selectedOptions[0]?.hidden)select.value=''};
  const applyUserTypeFilter=(clearHidden=false)=>{const selected=typeFilter?.value||'todos';userAccessForm.querySelectorAll('[data-user-company]').forEach(row=>{const hidden=selected!=='todos'&&companyGroup(row)!==selected;row.classList.toggle('type-filtered',hidden);if(hidden&&clearHidden){const check=row.querySelector('[data-user-company-check]'),profile=row.querySelector('[data-user-company-profile]');check.checked=false;profile.value='';syncMembership(row)}})};
- const protectOwnAccess=own=>{if(selfNote)selfNote.hidden=!own;if(activeInput)activeInput.disabled=own;userAccessForm.querySelectorAll('[data-user-brand]').forEach(input=>input.disabled=own);userAccessForm.querySelectorAll('[data-user-company-profile]').forEach(select=>{if(clientContext&&own){select.disabled=true;select.required=false}else syncMembership(select.closest('[data-user-company]'))})};
+ const protectOwnAccess=own=>{
+  if(selfNote)selfNote.hidden=!own;
+  if(activeInput)activeInput.disabled=own;
+  if(typeFilter)typeFilter.disabled=own;
+  userAccessForm.querySelectorAll('[data-user-brand],[data-user-company-check]').forEach(input=>input.disabled=own);
+  userAccessForm.querySelectorAll('[data-user-company-profile]').forEach(select=>{
+   if(own){select.disabled=true;select.required=false}else syncMembership(select.closest('[data-user-company]'));
+  });
+ };
  const resetUser=()=>{userAccessForm.reset();showUserPhoto('');userAccessForm.querySelector('[name="action"]').value='create';userAccessForm.querySelector('[name="id"]').value='';activeInput.checked=true;activeInput.disabled=false;userAccessForm.querySelectorAll('[data-user-brand]').forEach(input=>{input.checked=true;input.disabled=false});const brandSearch=userAccessForm.querySelector('[data-user-brand-search]');if(brandSearch){brandSearch.value='';brandSearch.dispatchEvent(new Event('input',{bubbles:true}))}const rows=Array.from(userAccessForm.querySelectorAll('[data-user-company]'));if(typeFilter)typeFilter.value=rows.some(row=>companyGroup(row)==='volkswagen')?'volkswagen':'cliente';rows.forEach(row=>{row.classList.remove('selection-filtered','type-filtered');const check=row.querySelector('[data-user-company-check]');if(check.dataset.companyLocked)check.checked=true;syncMembership(row)});protectOwnAccess(false);applyUserTypeFilter();document.querySelector('[data-user-modal-title]').textContent='Novo usuário'};
  userAccessForm.querySelector('[data-user-photo]')?.addEventListener('change',event=>{const file=event.target.files?.[0];if(file)showUserPhoto(URL.createObjectURL(file))});
  typeFilter?.addEventListener('change',()=>applyUserTypeFilter(true));

@@ -38,7 +38,7 @@ function assistant_config(): array
     return [
         'key'=>trim((string)(getenv('OPENAI_API_KEY')?:'')),
         'mode'=>$mode,
-        'local_version'=>'5',
+        'local_version'=>'6',
         'text_model'=>trim((string)(getenv('OPENAI_TEXT_MODEL')?:'gpt-5.6-luna')),
         'transcribe_model'=>trim((string)(getenv('OPENAI_TRANSCRIBE_MODEL')?:'gpt-realtime-whisper')),
         'timeout'=>max(15,min(120,(int)(getenv('OPENAI_TIMEOUT')?:45))),
@@ -191,6 +191,40 @@ function assistant_context(PDO $pdo,string $question): array
     return ['text'=>$context,'sources'=>$sources,'evidence'=>$evidence,'analytics'=>$analytics,'signature'=>hash('sha256',implode('|',$sourceSignature))];
 }
 
+function assistant_catalog_tractions(string $text): array
+{
+    preg_match_all('/(?<![a-z0-9])(\d+)\s*x\s*(\d+)(?:\s*[tr])?(?![a-z0-9])/',assistant_normalize(str_replace('×','x',$text)),$matches,PREG_SET_ORDER);
+    return array_values(array_unique(array_map(static fn(array $match):string=>$match[1].'x'.$match[2],$matches)));
+}
+
+function assistant_catalog_power_cv(string $value,bool $allowBare=false): ?float
+{
+    // Don't interpret the decimal part of a rating, kW, RPM or an arbitrary number as hp.
+    if(preg_match('/(?<![\pL\d.,])(\d{2,4}(?:[.,]\d+)?)\h*(?:cv|cavalos)\b/iu',$value,$match))return (float)str_replace(',','.',$match[1]);
+    if($allowBare&&preg_match('/^\h*(\d{2,4}(?:[.,]\d+)?)(?=\h*(?:$|@|\(\s*\d{2,4}(?:[.,]\d+)?\s*(?:kW\s*)?\)))/iu',$value,$match))return (float)str_replace(',','.',$match[1]);
+    return null;
+}
+
+function assistant_catalog_model_power(array $row,array $specs,bool $isVwco): array
+{
+    $values=[$row['potencia']??null,$specs['potencia_cv']??null,$specs['potencia']??null,$row['potencia_ficha']??null];
+    $registered='';
+    foreach($values as $value){
+        if(!is_scalar($value))continue;
+        $value=trim((string)$value);
+        if(in_array(assistant_normalize($value),['','na','nd','n a','n d','nao informado','nao informada','nao publicado','nao publicada','nao se aplica','sem informacao'],true))continue;
+        $registered=$registered?:$value;
+        $cv=assistant_catalog_power_cv($value,true);
+        if($cv!==null)return [$cv,$value,false];
+    }
+    // An explicit but non-comparable rating (e.g. kW only) is not overridden by the model name.
+    if($registered!=='')return [null,$registered,false];
+    $name=(string)$row['nome'];
+    $cv=assistant_catalog_power_cv($name);
+    if($cv===null&&$isVwco&&preg_match('/\b(?:meteor|constellation|delivery)\b.*?\b\d{1,2}[.\h-](\d{3})(?![\pL\d.,])/iu',$name,$match))$cv=(float)$match[1];
+    return [$cv,$cv===null?'':$cv.' cv (inferidos pelo nome; confira a ficha técnica)', $cv!==null];
+}
+
 function assistant_catalog_action(PDO $pdo,string $question): ?array
 {
     if(!can('technical_catalog','view'))return null;
@@ -199,42 +233,51 @@ function assistant_catalog_action(PDO $pdo,string $question): ?array
     $limit=4;
     if(preg_match('/\b([2-5])\s+(?:veiculos?|modelos?|caminhoes?|onibus|vans?)\b/',$normalized,$match))$limit=(int)$match[1];
     $configuration='';
-    if(preg_match('/\b(\d+)\s*x\s*(\d+)\b/',$normalized,$match))$configuration=$match[1].'x'.$match[2];
-    $requestedPower=null;
-    if(preg_match('/\b(\d{2,4})\s*(?:cv|cavalos)\b/',$normalized,$powerMatch))$requestedPower=(int)$powerMatch[1];
-    $brandAliases=['volkswagen'=>'vwco|vw|volks|volkswagen','mercedes'=>'mercedes|mercedes-benz','scania'=>'scania','volvo'=>'volvo','iveco'=>'iveco','daf'=>'daf','byd'=>'byd'];$requestedBrands=[];
+    $configuration=assistant_catalog_tractions($question)[0]??'';
+    $requestedPower=assistant_catalog_power_cv($question);
+    $brandAliases=['volkswagen'=>'vwco|vw co|vw|volks|volkswagen','mercedes'=>'mercedes','scania'=>'scania','volvo'=>'volvo','iveco'=>'iveco','daf'=>'daf','byd'=>'byd','ford'=>'ford','renault'=>'renault','fiat'=>'fiat','peugeot'=>'peugeot','citroen'=>'citroen'];$requestedBrands=[];
     foreach($brandAliases as $brand=>$aliases)if(preg_match('/\b(?:'.$aliases.')\b/',$normalized))$requestedBrands[]=$brand;
     $params=[];$scope='';
     if(!is_master()){$scope=' AND EXISTS(SELECT 1 FROM usuario_marcas um WHERE um.usuario_id=? AND um.marca_id=ma.id)';$params[]=(int)(user()['id']??0);}
-    $stmt=$pdo->prepare("SELECT m.id,m.nome,m.descricao,m.motor,m.potencia,m.torque,m.transmissao,m.pbt,m.pbtc,m.relacao_reducao,JSON_UNQUOTE(JSON_EXTRACT(m.especificacoes,'$.entre_eixos')) AS entre_eixos,m.especificacoes,f.nome familia_nome,ma.id marca_id,ma.nome marca_nome,f.tipo_veiculo FROM modelos m JOIN familias f ON f.id=m.familia_id AND f.ativo=1 JOIN marcas ma ON ma.id=f.marca_id AND ma.ativo=1 WHERE m.ativo=1{$scope} ORDER BY ma.nome,f.nome,m.nome");
+    $hasTechnicalSpecs=(bool)$pdo->query("SHOW TABLES LIKE 'modelo_especificacoes_tecnicas'")->fetchColumn();
+    $technicalSelect=$hasTechnicalSpecs?", CONCAT_WS(' ',pf.valor,NULLIF(pf.unidade,'')) AS potencia_ficha, cf.valor AS configuracao_ficha":'';
+    $technicalJoin=$hasTechnicalSpecs?" LEFT JOIN modelo_especificacoes_tecnicas pf ON pf.modelo_id=m.id AND pf.chave='potencia' LEFT JOIN modelo_especificacoes_tecnicas cf ON cf.modelo_id=m.id AND cf.chave='configuracao'":'';
+    $stmt=$pdo->prepare("SELECT m.id,m.nome,m.descricao,m.motor,m.potencia,m.torque,m.transmissao,m.pbt,m.pbtc,m.relacao_reducao,JSON_UNQUOTE(JSON_EXTRACT(m.especificacoes,'$.entre_eixos')) AS entre_eixos,m.especificacoes,f.nome familia_nome,ma.id marca_id,ma.nome marca_nome,ma.slug marca_slug,f.tipo_veiculo{$technicalSelect} FROM modelos m JOIN familias f ON f.id=m.familia_id AND f.ativo=1 JOIN marcas ma ON ma.id=f.marca_id AND ma.ativo=1{$technicalJoin} WHERE m.ativo=1{$scope} ORDER BY ma.nome,f.nome,m.nome");
     $stmt->execute($params);$rows=$stmt->fetchAll();$candidates=[];$mentionedBrands=[];$matchedBrands=[];
+    $terms=assistant_terms($normalized);
     foreach($rows as $row){
-        $specs=json_decode((string)($row['especificacoes']??''),true);if(!is_array($specs))$specs=[];
-        $haystack=assistant_normalize(implode(' ',array_filter([$row['marca_nome'],$row['familia_nome'],$row['nome'],$row['descricao'],$row['motor'],$row['potencia'],$row['torque'],$row['transmissao'],$row['pbt'],$row['pbtc'],$row['relacao_reducao'],$row['entre_eixos'],json_encode($specs,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)])));
-        $traction=assistant_normalize(implode(' ',[$specs['configuracao']??'',$row['nome'],$row['familia_nome']]));
-        $traction=preg_replace('/(\d+)\s*x\s*(\d+)/','$1x$2',$traction);
-        if($configuration!==''&&!preg_match('/\b'.preg_quote($configuration,'/').'(?:t|r)?\b/',$traction))continue;
-        $power=(string)($row['potencia']??'');$cv=null;
-        if(preg_match('/\b(\d{2,4})(?:[.,]0+)?\s*(?:cv|cavalos|hp)\b/i',$power,$pm))$cv=(int)$pm[1];
-        elseif(!preg_match('/\bkw\b/i',$power)&&preg_match('/^\s*(\d{2,4})\b/',$power,$pm))$cv=(int)$pm[1];
-        if($requestedPower!==null&&$cv!==$requestedPower)continue;
         $brandNormalized=assistant_normalize((string)$row['marca_nome']);
-        if($requestedBrands&&!array_filter($requestedBrands,static fn($brand)=>str_contains($brandNormalized,$brand)))continue;
-        foreach($requestedBrands as $brand)if(str_contains($brandNormalized,$brand))$matchedBrands[$brand]=true;
-        $brandMentioned=str_contains($normalized,$brandNormalized);
-        if(str_contains($brandNormalized,'volkswagen')&&preg_match('/\b(?:vwco|vw|volks)\b/',$normalized))$brandMentioned=true;
-        foreach(explode(' ',$brandNormalized) as $word)if(strlen($word)>=3&&str_contains($normalized,$word))$brandMentioned=true;
-        if($brandMentioned)$mentionedBrands[(int)$row['marca_id']]=true;
-        $row['_score']=assistant_score($haystack,assistant_terms($normalized))+($brandMentioned?12:0)+(str_contains($normalized,assistant_normalize((string)$row['familia_nome']))?16:0);
+        $brandIdentity=$brandNormalized.' '.assistant_normalize((string)($row['marca_slug']??''));
+        $isVwco=(bool)preg_match('/\b(?:'.$brandAliases['volkswagen'].')\b/',$brandIdentity);
+        $rowBrands=array_values(array_filter($requestedBrands,static fn(string $brand):bool=>(bool)preg_match('/\b(?:'.$brandAliases[$brand].')\b/',$brandIdentity)));
+        if($requestedBrands&&!$rowBrands)continue;
+        $specs=json_decode((string)($row['especificacoes']??''),true);if(!is_array($specs))$specs=[];
+        if($configuration!==''){
+            $tractions=[];
+            foreach([$specs['configuracao']??null,$specs['tracao']??null,$row['configuracao_ficha']??null,$row['nome'],$row['familia_nome']] as $value){
+                if(is_scalar($value)&&($tractions=assistant_catalog_tractions((string)$value)))break;
+            }
+            if(!in_array($configuration,$tractions,true))continue;
+        }
+        [$cv,$displayPower,$inferredPower]=assistant_catalog_model_power($row,$specs,$isVwco);
+        if($requestedPower!==null&&$cv!==$requestedPower)continue;
+        if(!$inferredPower||$requestedPower!==null)$row['potencia']=$displayPower;
+        foreach($rowBrands as $brand)$matchedBrands[$brand]=true;
+        $haystack=assistant_normalize(implode(' ',array_filter([$row['marca_nome'],$row['familia_nome'],$row['nome'],$row['descricao'],$row['motor'],$row['potencia'],$row['torque'],$row['transmissao'],$row['pbt'],$row['pbtc'],$row['relacao_reducao'],$row['entre_eixos'],json_encode($specs,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)])));
+        $brandMentioned=$rowBrands||($brandNormalized!==''&&str_contains($normalized,$brandNormalized));
+        $row['_brand_key']=$rowBrands[0]??(int)$row['marca_id'];
+        if($brandMentioned)$mentionedBrands[$row['_brand_key']]=true;
+        $row['_inferred_power']=$requestedPower!==null&&$inferredPower;
+        $row['_score']=assistant_score($haystack,$terms)+($brandMentioned?12:0)+(str_contains($normalized,assistant_normalize((string)$row['familia_nome']))?16:0);
         $candidates[]=$row;
     }
     $missingBrands=array_values(array_diff($requestedBrands,array_keys($matchedBrands)));
     $criteria=trim(implode(' · ',array_filter([$configuration,$requestedPower!==null?$requestedPower.' cv':null])));
     $missingNote=$missingBrands?'Sem correspondência exata no catálogo autorizado para: '.implode(', ',array_map(static fn($b)=>$b==='volkswagen'?'VWCO':strtoupper($b),$missingBrands)).'. Isso pode indicar ausência do modelo, especificação não preenchida ou restrição de acesso; não significa ausência no mercado.':'';
     if(!$candidates)return ['type'=>'technical_catalog','models'=>[],'answer'=>'Não encontrei modelos que atendam simultaneamente aos filtros '.($criteria?:'informados').'. '.$missingNote.' Posso ampliar a potência ou a tração na próxima consulta.'];
-    usort($candidates,static fn(array $a,array $b):int=>$b['_score']<=>$a['_score']);
+    usort($candidates,static fn(array $a,array $b):int=>($a['_inferred_power']<=>$b['_inferred_power'])?:($b['_score']<=>$a['_score']));
     $chosen=[];
-    foreach(array_keys($mentionedBrands) as $brandId)foreach($candidates as $candidate)if((int)$candidate['marca_id']===$brandId){$chosen[(int)$candidate['id']]=$candidate;break;}
+    foreach(array_keys($mentionedBrands) as $brandKey)foreach($candidates as $candidate)if($candidate['_brand_key']===$brandKey){$chosen[(int)$candidate['id']]=$candidate;break;}
     foreach($candidates as $candidate){if(count($chosen)>=$limit)break;$chosen[(int)$candidate['id']]=$candidate;}
     if(!$chosen)return null;
     $chosen=array_slice(array_values($chosen),0,$limit);
@@ -349,7 +392,7 @@ function assistant_local_answer(string $question,array $context,?array $action):
         }
         $answer='Comparação do Catálogo Técnico'.(!empty($action['criteria'])?' — '.$action['criteria']:'')."\n\nEncontrei ".($action['total_matches']??count($lines)).' modelo(s) compatível(is); mostrando '.count($lines).":\n\n".implode("\n\n",$lines);
         if(!empty($action['missing_note']))$answer.="\n\n".$action['missing_note'];
-        $answer.="\n\nOs valores são os cadastrados no catálogo; não representam uma avaliação de superioridade. Abra o comparador para consultar todas as especificações.";
+        $answer.="\n\nOs dados vêm do catálogo. Quando a potência é inferida pelo nome, ela é sinalizada e deve ser conferida na ficha técnica. O comparativo não indica superioridade; abra o comparador para consultar todas as especificações.";
         return ['answer'=>$answer,'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>array_map(static fn(array $model):array=>['id'=>$model['id'],'nome'=>$model['name'],'marca'=>''],$action['models']),'analises'=>[]]];
     }
     if($context['analytics']??null)return ['answer'=>$context['analytics']['answer'],'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>[],'analises'=>[['titulo'=>$context['analytics']['title']]]]];

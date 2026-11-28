@@ -63,3 +63,7 @@ Registre versão do código, migrations necessárias, testes executados e não e
 ## Regressão: endereço de envio dos modais
 
 `tests/modal_endpoint_regression.cjs` verifica o endereço enviado pelo formulário ao editar a própria conta ou outra pessoa, com e sem foto, e com `action` HTML ausente, relativa ou absoluta. Um campo `name="action"` encobre a propriedade nativa `form.action`; por isso o envio deve ler `getAttribute('action')`, usando a URL atual quando o atributo não existir. Não renomear o campo de operação do backend para contornar o problema nem desativar o WAF. Os testes interceptam as requisições, sem gravar dados ou acessar a produção.
+
+## Regressão: comparação por potência e tração no Fale Comigo
+
+Execute `php tests/assistant_catalog_regression.php`. O teste usa dados simulados, sem banco e sem API externa. Ele verifica a lista de IDs enviados ao comparador, aliases como `VWCO` e `Volkswagen`, potência no campo principal ou nas especificações e a leitura de `29.540` como fallback explícito para a nomenclatura VWCO. Uma potência em cv cadastrada prevalece sobre o nome; kW não é tratado como cv. Mantenha os filtros de registros ativos e de marcas autorizadas.

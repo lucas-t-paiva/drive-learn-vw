@@ -48,6 +48,10 @@ require_once __DIR__ . '/../app/assistant_settings_module.php';
 require_once __DIR__ . '/../app/assistant_module.php';
 require_once __DIR__ . '/../app/model_sheet_reader_module.php';
 require_once __DIR__ . '/../app/benchmark_module.php';
+require_once __DIR__.'/../app/model_extra_fields_module.php';
+require_once __DIR__.'/../app/catalog_export_module.php';
+handle_catalog_export($route,$method);
+handle_model_extra_fields($route,$method);
 handle_catalog_saved_comparisons($route,$method);
 handle_service_attachment_download($route);
 handle_access_requests($route,$method);
@@ -215,6 +219,7 @@ if ($route === 'modelos' && $method === 'POST') {
             $specificationData=json_decode((string)($current['especificacoes']??''),true);
             if(!is_array($specificationData))$specificationData=[];
             foreach($modelSpecificationFields as $field=>$label)$specificationData[$field]=trim((string)($_POST[$field]??''));
+            $specificationData=model_extra_fields_post($specificationData);
             $specifications=json_encode($specificationData,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
             if($specifications===false)throw new RuntimeException('Não foi possível preparar as especificações técnicas.');
             $values = [$familyId, $name, slugify($name), trim((string)($_POST['descricao'] ?? '')), $image, trim((string)($_POST['motor'] ?? '')), trim((string)($_POST['potencia'] ?? '')), trim((string)($_POST['torque'] ?? '')), trim((string)($_POST['transmissao'] ?? '')), trim((string)($_POST['pbt'] ?? '')), trim((string)($_POST['pbtc'] ?? '')), trim((string)($_POST['relacao_reducao'] ?? '')), $specifications,(int)isset($_POST['ativo'])];

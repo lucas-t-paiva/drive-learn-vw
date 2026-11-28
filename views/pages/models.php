@@ -1,3 +1,4 @@
+<?php require __DIR__.'/model_extra_fields.php'; ?>
 <section class="page-heading split">
     <div><span class="eyebrow blue">Gestão de conteúdo</span><h1>Modelos de veículos</h1><p>Cadastre as especificações técnicas e vincule cada modelo à sua família.</p></div>
     <div class="page-heading-actions">

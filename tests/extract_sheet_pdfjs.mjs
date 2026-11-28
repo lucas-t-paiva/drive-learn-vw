@@ -1,0 +1,10 @@
+import fs from 'node:fs';import path from 'node:path';
+globalThis.DOMMatrix=class {};globalThis.ImageData=class {};globalThis.Path2D=class {};
+Promise.try??=((fn,...args)=>new Promise(resolve=>resolve(fn(...args))));
+Uint8Array.prototype.toHex??=function(){return Buffer.from(this).toString('hex');};
+const pdfjs=await import('../public/assets/vendor/pdfjs/pdf.min.mjs');
+pdfjs.GlobalWorkerOptions.workerSrc=new URL('../public/assets/vendor/pdfjs/pdf.worker.min.mjs',import.meta.url).href;
+const dir='C:/xampp/htdocs/drive-learn-vw/public/assets/documents/modelos';
+const names=['iveco-daily-45-160-45-180-ficha-tecnica.pdf','volvo-fh-6x4t-oficial.pdf','iveco-s-way-540-6x4-oficial-2025.pdf','vwco-403dfe017230167bfde9e146.pdf','mercedes-of-1619-52-ficha-tecnica.pdf','scania-20260915-cms-files-50649-1721933556000023-2024-baw-k410-6x2nb.pdf','volvo-20260915-data-sheet-b510r-6x2-euro-6-pt-br-2022.pdf','iveco-bus-10-190-17-280-ficha-tecnica.pdf','ford-transit-minibus-ficha-tecnica-2026.pdf'];
+const out=new URL('../storage/test-artifacts/sheets/',import.meta.url);fs.mkdirSync(out,{recursive:true});const manifest=[];
+for(const name of names){const doc=await pdfjs.getDocument({data:new Uint8Array(fs.readFileSync(path.join(dir,name))),useSystemFonts:true}).promise;let text='';for(let n=1;n<=doc.numPages;n++){const page=await doc.getPage(n);const c=await page.getTextContent();const lines=new Map();const seen=new Set();for(const item of c.items){const s=String(item.str||'').trim();if(!s)continue;const y=Math.round(item.transform[5]/2)*2,x=Math.round(item.transform[4]);const key=`${x}:${y}:${s}`;if(seen.has(key))continue;seen.add(key);if(!lines.has(y))lines.set(y,[]);lines.get(y).push({x,s});}text+=[...lines].sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.x-b.x).map(v=>v.s).join(' | ')).join('\n')+'\n';}manifest.push({file:name,pages:doc.numPages,text});fs.writeFileSync(new URL(name+'.txt',out),text);console.log(name,text.length);await doc.destroy();}fs.writeFileSync(new URL('manifest.json',out),JSON.stringify(manifest));

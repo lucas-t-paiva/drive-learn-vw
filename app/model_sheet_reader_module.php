@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/model_sheet_reader_tables.php';
 
 /**
  * Leitor de fichas técnicas de modelos.
@@ -81,7 +82,7 @@ function model_sheet_reader_number_kg(string $value): string
 
 function model_sheet_reader_infer_family(string $modelName): string
 {
-    $compact = strtoupper(preg_replace('/[^A-Z0-9]/', '', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $modelName) ?: $modelName));
+    $compact = preg_replace('/[^A-Z0-9]/', '', strtoupper(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $modelName) ?: $modelName));
     if (str_starts_with($compact, 'EO500')) return 'Ônibus Elétricos Urbanos';
     if (preg_match('/^O500(R|RS|RSD|RSDD)/', $compact)) return 'O 500 Rodoviários';
     if (str_starts_with($compact, 'O500')) return 'O 500 Urbanos';
@@ -210,8 +211,7 @@ function model_sheet_reader_local(string $rawText): array
     ]);
     model_sheet_reader_add($fields, 'configuracao', 'Configuração / tração', $configuration, 83);
 
-    $vehicleType = ['value' => 'Ônibus', 'evidence' => 'Ficha técnica de chassi para ônibus'];
-    model_sheet_reader_add($fields, 'tipo_veiculo', 'Tipo de veículo', $vehicleType, 86);
+    // Vehicle class cannot be inferred solely from the fact that this is a technical sheet.
 
     $normalized = mb_strtolower($flat, 'UTF-8');
     $bodyParts = [];
@@ -224,7 +224,7 @@ function model_sheet_reader_local(string $rawText): array
     ], 76);
 
     $electric = str_contains($normalized, '100% elétric') || str_contains($normalized, '100% eletric') || preg_match('/\beO\s*500/iu', $flat);
-    model_sheet_reader_add($fields, 'energia', 'Energia / propulsão', [
+    if($electric||preg_match('/diesel|common rail|bluetec|ecoblue/iu',$flat))model_sheet_reader_add($fields, 'energia', 'Energia / propulsão', [
         'value' => $electric ? '100% elétrico' : 'Diesel',
         'evidence' => $electric ? 'Propulsão elétrica identificada na ficha' : 'Motor de combustão identificado na ficha',
     ], $electric ? 92 : 78);
@@ -252,10 +252,13 @@ function model_sheet_reader_local(string $rawText): array
         ];
     }
 
+    $fields=model_sheet_reader_table_fields($text,$fields);
+    if(function_exists('model_extra_fields'))foreach(model_extra_fields() as $def){if(isset($fields[$def['chave']]))continue;$label=preg_quote($def['rotulo'],'/');if(preg_match('/^\s*'.$label.'\s*(?:\([^)]*\))?\s*\|\s*([^\n]+)/imu',$text,$m))model_sheet_reader_add($fields,$def['chave'],$def['rotulo'],['value'=>str_replace('|',' / ',$m[1]),'evidence'=>$m[0]],str_contains($m[1],'|')?60:80);}
     return [
         'fields' => $fields,
         'characters' => mb_strlen($text),
-        'engine' => 'local-rules',
+        'engine' => 'local-rules-v2',
+        'warnings'=>array_filter($fields,static fn($f)=>(int)$f['confidence']<75)?['Há valores de múltiplas versões ou extração incerta. Eles ficam desmarcados: confira a coluna e o modelo na ficha antes de aplicar.']:[],
     ];
 }
 
@@ -284,6 +287,7 @@ function model_sheet_reader_openai(string $text, array $local, array $config, ?a
 {
     if ($config['key'] === '' || !function_exists('curl_init')) return $local;
     $allowed = ['nome','motor','potencia','torque','transmissao','pbt','pbtc','relacao_reducao','entre_eixos','tipo_veiculo','energia','configuracao','tipo_carroceria','emissoes','bateria','autonomia','capacidade_passageiros','comprimento','carregamento','mercado','familia_sugerida'];
+    if(function_exists('model_extra_fields'))$allowed=array_merge($allowed,array_column(model_extra_fields(),'chave'));
     $instructions = 'Extraia dados técnicos do texto de uma ficha de veículo. Responda SOMENTE com JSON válido no formato {"fields":{"campo":{"value":"valor","confidence":0-100,"evidence":"trecho curto"}}}. Não invente. Omita campos sem evidência. PBT e PBTC devem ficar em kg (ex.: 23.000 kg), entre-eixos em mm e redução como x,xx:1. Campos permitidos: ' . implode(', ', $allowed) . '.';
     $prompt = "RESULTADO LOCAL:\n"
         . json_encode($local['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
@@ -361,6 +365,11 @@ function handle_model_sheet_reader_event(string $route, string $method): void
         if (!can('models', 'create') && !can('models', 'update')) throw new RuntimeException('Seu perfil não permite preencher modelos por ficha técnica.');
         $config = model_sheet_reader_config();
         $text = model_sheet_reader_normalize_text((string)($_POST['texto'] ?? ''));
+        $target=trim((string)($_POST['modelo_alvo']??''));
+        if($target!==''&&preg_match('/\b(\d{2}[-.]\d{3}|OF\s*1619|B510R|K\s*410)\b/iu',$target,$targetMatch)){
+            $pages=explode('--- PÁGINA ---',$text);$pattern=preg_quote($targetMatch[1],'/');$pattern=str_replace(['\\.','\\-'],['[. -]','[. -]'],$pattern);$relevant=array_filter($pages,static fn($p)=>(bool)preg_match('/'.$pattern.'/iu',$p));
+            if($relevant)$text=implode("\n--- PÁGINA ---\n",$relevant);
+        }
         $pdf = model_sheet_reader_pdf_upload($_FILES['ficha'] ?? []);
         $paidMode = in_array($config['mode'], ['hybrid', 'openai'], true) && $config['key'] !== '';
         if (mb_strlen($text) < 80 && !$paidMode) {
@@ -378,6 +387,7 @@ function handle_model_sheet_reader_event(string $route, string $method): void
             'ok' => true,
             'message' => count($result['fields']) . ' campo(s) reconhecido(s). Revise antes de aplicar.',
             'fields' => $result['fields'],
+            'warnings'=>$result['warnings']??[],
             'engine' => $result['engine'],
             'characters' => $result['characters'],
             'paid_ai_used' => str_starts_with((string)$result['engine'], 'openai+'),

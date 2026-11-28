@@ -55,7 +55,7 @@ if (form) {
             const input = document.createElement('input');
             input.type = 'checkbox';
             input.value = name;
-            input.checked = !current || overwrite.checked;
+            input.checked = (!current || overwrite.checked) && Number(item.confidence || 0)>=75;
             input.disabled = current && !overwrite.checked;
             const content = document.createElement('span');
             const title = document.createElement('strong');
@@ -80,12 +80,12 @@ if (form) {
             setStatus(`Lendo página ${pageNumber} de ${document.numPages}…`, '', 'bi-arrow-repeat');
             const page = await document.getPage(pageNumber);
             const content = await page.getTextContent();
-            let pageText = '';
+            let pageText = '';const lines=new Map(),seen=new Set();
             content.items.forEach(item => {
                 const value = String(item.str || '').trim();
-                if (value) pageText += `${value} `;
-                if (item.hasEOL) pageText += '\n';
+                if(!value)return;const y=Math.round(item.transform[5]/2)*2,x=Math.round(item.transform[4]);const key=`${x}:${y}:${value}`;if(seen.has(key))return;seen.add(key);if(!lines.has(y))lines.set(y,[]);lines.get(y).push({x,value});
             });
+            pageText=[...lines].sort((a,b)=>b[0]-a[0]).map(([,row])=>row.sort((a,b)=>a.x-b.x).map(item=>item.value).join(' | ')).join('\n');
             pages.push(pageText.trim());
         }
         return pages.join('\n\n--- PÁGINA ---\n\n');
@@ -125,6 +125,7 @@ if (form) {
             const payload = new FormData();
             payload.append('csrf', csrf);
             payload.append('texto', text);
+            payload.append('modelo_alvo',form.querySelector('[name="nome"]')?.value||'');
             payload.append('arquivo', file.name);
             payload.append('ficha', file, file.name);
             const response = await fetch(form.dataset.sheetReaderEndpoint, {
@@ -137,7 +138,7 @@ if (form) {
             recognized = data.fields || {};
             renderFields();
             const engine = data.paid_ai_used ? 'com complemento da IA configurada' : 'gratuitamente, pelo leitor local';
-            setStatus(`${data.message} A leitura foi feita ${engine}.`, 'success', 'bi-check-circle');
+            setStatus(`${data.message} A leitura foi feita ${engine}. ${(data.warnings||[]).join(' ')}`, 'success', 'bi-check-circle');
         } catch (error) {
             clearResults(true);
             setStatus(error.message || 'Não foi possível ler esta ficha técnica.', 'error', 'bi-exclamation-circle');

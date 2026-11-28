@@ -3,6 +3,7 @@ $catalogBrands=$technicalCatalog['brands']??[];
 $catalogFamilies=$technicalCatalog['families']??[];
 $catalogModels=$technicalCatalog['models']??[];
 $catalogTotals=$technicalCatalog['totals']??[];
+?> <input type="hidden" data-catalog-export-endpoint value="<?= url('catalogo-exportar') ?>"> <?php
 $specLabels=[
     'tipo_veiculo'=>'Tipo de veículo','energia'=>'Energia','configuracao'=>'Configuração',
     'emissoes'=>'Norma de emissões','bateria'=>'Bateria','autonomia'=>'Autonomia',
@@ -16,6 +17,7 @@ $modelPayload=static function(array $model) use($specLabels):array {
     if(!is_array($specs))$specs=[];
     $extra=[];
     foreach($specLabels as $key=>$label){$value=$specs[$key]??null;if($value!==null&&$value!=='')$extra[$label]=(string)$value;}
+    foreach(model_extra_fields() as $def){$value=$specs[$def['chave']]??'';if($value!=='')$extra[$def['rotulo'].($def['unidade']?' ('.$def['unidade'].')':'')]=(string)$value;}
     $vehicleType=(string)($model['tipo_veiculo']??'caminhao');
     $typeLabels=['caminhao'=>'Caminhão','onibus'=>'Ônibus','van'=>'Van'];
     $extra['Tipo de veículo']=$typeLabels[$vehicleType]??ucfirst($vehicleType);

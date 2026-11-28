@@ -1,0 +1,60 @@
+LEITOR DE FICHAS, CAMPOS EXTRAS E EXPORTACAO DO COMPARADOR
+
+Instalacao: importe 20261127_045_modelos_campos_extras.sql antes de publicar o codigo.
+Nao altera modelos existentes nem executa o SQL automaticamente.
+
+Leitor:
+- Regras locais revisadas a partir de 9 fichas encontradas no projeto.
+- Caminhao/onibus/van inferidos pelo titulo, sem padrao universal de onibus.
+- PDF.js agrupa texto por posicao da linha, ordena colunas e elimina duplicacao sobreposta.
+- Motor, potencia, torque, transmissao, PBT/PBTC, CMT, dimensoes e reducao com rotulos alternativos.
+- PBT legal/homologado tem prioridade quando publicado; CMT nao preenche PBTC.
+- Opcoes de varias versoes sao apresentadas com confianca reduzida e desmarcadas.
+- Folhetos que misturam produtos nao devem emprestar peso/motorizacao de outro modelo.
+- Preencha o nome do modelo antes de ler um folheto multiproduto: a rota tenta selecionar
+  paginas que contem o codigo informado. Isso nao resolve automaticamente colunas de versoes.
+- Percentual e um indicador heuristico da regra, nao probabilidade calibrada.
+- O modo pago existente foi preservado; nenhum fine-tuning de LLM foi realizado.
+- PDFs sem texto selecionavel continuam exigindo revisao/OCR ou integracao paga adequada.
+
+Campos extras:
+- Master gerencia definicoes na pagina Modelos, em Gerenciar campos extras dos modelos.
+- Nome, unidade, ajuda, tipo na criacao e ativo/inativo.
+- Valores ficam em modelos.especificacoes, com chave extra__*, sem ALTER TABLE por novo atributo.
+- Definicoes ficam em modelo_campos_extras. Inativar nao apaga os valores dos modelos.
+- Numero aceita valor unico sem milhar; texto suporta opcoes, unidades e descricoes.
+- Campos aparecem no formulario, detalhe do catalogo, comparador e exportacoes.
+- A leitura tenta reconhecer o rotulo do campo extra em linhas da ficha. Sinonimos nao
+  cadastrados/formatos complexos continuam dependendo de regras ou revisao humana.
+- O XLSX geral de importacao de modelos ainda possui colunas fixas; nao e um editor
+  dinamico das novas definicoes. Importar modelo existente preserva outras chaves JSON.
+
+Exportacao:
+- No modal de comparacao, selecione 2 a 5 modelos e use Exportar Excel ou Visualizar HTML.
+- Endpoint POST catalogo-exportar com CSRF e permissao technical_catalog.view.
+- O servidor relê os modelos do catalogo; nao confia numa tabela enviada pelo navegador.
+- Excel XLSX nativo usa ZipArchive e os helpers existentes, com campos e fontes.
+- HTML abre em outra aba, oferece imagens ampliadas, imprimir/PDF e download opcional.
+- Fotos do HTML usam URL do servidor: nao e um pacote offline autossuficiente.
+- Nao substitui os botoes atuais, nem altera comparacoes pessoais ja salvas.
+
+Arquivos novos principais:
+app/model_sheet_reader_tables.php
+app/model_extra_fields_module.php
+app/catalog_export_module.php
+views/pages/model_extra_fields.php
+views/catalog_comparison_export.php
+public/assets/js/model-extra-fields.js
+
+Testes locais:
+tests/extract_sheet_pdfjs.mjs prepara texto com PDF.js a partir dos arquivos locais.
+tests/sheet_reader_regression.php verifica classes, unidades e variantes em 9 fichas.
+tests/catalog_exports_regression.php valida XML do XLSX e gera HTML de teste.
+tests/catalog_export_layout.cjs testa responsividade do HTML com dados simulados.
+Fixtures/capturas geradas em storage/test-artifacts nao devem ser publicadas.
+Alguns scripts de preparacao possuem caminhos da maquina original; adapte ao novo ambiente.
+
+Pendente:
+Reenviar bc1e3d742e97f827a1fc1fe2d67c1124.pdf e af332baacddc6f891bae0133b1e2e411.pdf,
+ausentes nos caminhos informados e na pasta de documentos do projeto durante a revisao.
+Homologar criacao/edicao no banco de teste depois de importar a migration 045.

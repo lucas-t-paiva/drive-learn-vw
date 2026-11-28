@@ -48,6 +48,7 @@ Faça um backup antes de importar. No phpMyAdmin, selecione o banco correto e im
 42. `20261127_042_solicitacoes_acesso.sql` — fila de solicitações de acesso e revisão em lote.
 43. `20261127_043_usuarios_identificadores.sql` — telefone/chapa, índices únicos e nome normalizado de modelos; duplicidades antigas exigem revisão.
 44. `20261127_044_catalogo_comparacoes_salvas.sql` — predefinições pessoais do comparador técnico.
+45. `20261127_045_modelos_campos_extras.sql` — definições de campos extras dos modelos; valores ficam no JSON de especificações, sem criação de coluna por atributo. Importe antes de usar a configuração dos campos.
 
 Cada arquivo registra sua versão em `schema_migrations`, mas o registro não substitui verificar estrutura e dados. Não edite migrations já aplicadas sem avaliar os ambientes existentes. A segurança de reexecução varia por arquivo: revise os comandos e teste numa cópia antes de reaplicar. Veja o [guia de banco](../../docs/desenvolvimento/BANCO_DE_DADOS.md).
 

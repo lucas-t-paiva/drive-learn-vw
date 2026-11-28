@@ -59,3 +59,7 @@ Não simule sucesso alterando permissões diretamente no banco ou desabilitando 
 ## Critério de entrega
 
 Registre versão do código, migrations necessárias, testes executados e não executados, caminhos de arquivos e plano de reversão. Revise o diff. Lint isolado não autoriza a afirmação “todos os bugs corrigidos”. A aprovação final pertence à homologação do responsável pelo sistema.
+
+## Regressão: endereço de envio dos modais
+
+`tests/modal_endpoint_regression.cjs` verifica o endereço enviado pelo formulário ao editar a própria conta ou outra pessoa, com e sem foto, e com `action` HTML ausente, relativa ou absoluta. Um campo `name="action"` encobre a propriedade nativa `form.action`; por isso o envio deve ler `getAttribute('action')`, usando a URL atual quando o atributo não existir. Não renomear o campo de operação do backend para contornar o problema nem desativar o WAF. Os testes interceptam as requisições, sem gravar dados ou acessar a produção.

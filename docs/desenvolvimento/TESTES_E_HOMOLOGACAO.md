@@ -67,3 +67,5 @@ Registre versão do código, migrations necessárias, testes executados e não e
 ## Regressão: comparação por potência e tração no Fale Comigo
 
 Execute `php tests/assistant_catalog_regression.php`. O teste usa dados simulados, sem banco e sem API externa. Ele verifica a lista de IDs enviados ao comparador, aliases como `VWCO` e `Volkswagen`, potência no campo principal ou nas especificações e a leitura de `29.540` como fallback explícito para a nomenclatura VWCO. Uma potência em cv cadastrada prevalece sobre o nome; kW não é tratado como cv. Mantenha os filtros de registros ativos e de marcas autorizadas.
+
+Execute `php tests/assistant_response_regression.php <porta>` somente contra uma instância MariaDB/MySQL local descartável, com banco `test`. O teste cria tabelas temporárias e confirma que o mesmo contexto pode ser gravado duas vezes sem erro, mantendo interações separadas. O catálogo calcula o resultado a cada consulta; o identificador inclui o recorte comparado e o salvamento preserva respostas e estados de moderação já existentes.

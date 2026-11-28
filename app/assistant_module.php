@@ -462,6 +462,21 @@ function assistant_generate(string $question,array $context,array $config): arra
     return ['answer'=>$answer,'input_tokens'=>(int)($data['usage']['input_tokens']??0),'output_tokens'=>(int)($data['usage']['output_tokens']??0),'model'=>(string)($data['model']??$config['text_model'])];
 }
 
+function assistant_catalog_response_key(string $contextHash,array $action): string
+{
+    // A fresh comparison can differ even when the question and supporting text haven't changed.
+    return hash('sha256',$contextHash.'|catalog|'.json_encode($action,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
+}
+
+function assistant_store_response(PDO $pdo,string $contextHash,string $questionHash,string $question,string $normalized,array $generated,array $sources,int $userId,bool $reusable): int
+{
+    // On a repeated key, keep the original response/moderation and return its ID atomically.
+    // assistente_interacoes preserves the exact text and action returned on each request.
+    $save=$pdo->prepare('INSERT INTO assistente_respostas(contexto_hash,pergunta_hash,pergunta_base,pergunta_normalizada,resposta,fontes,modelo_api,validada,reutilizavel,usos,criada_por) VALUES(?,?,?,?,?,?,?,0,?,1,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id), usos=usos+1');
+    $save->execute([$contextHash,$questionHash,$question,$normalized,$generated['answer'],json_encode($sources,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),$generated['model'],(int)$reusable,$userId]);
+    return (int)$pdo->lastInsertId();
+}
+
 function assistant_log(PDO $pdo,array $values): int
 {
     $arguments=[$values['user_id'],$values['company_id'],$values['response_id']??null,$values['question'],$values['normalized'],$values['answer']??null,$values['input_type'],$values['interaction_type']??'consulta',$values['origin'],$values['input_tokens']??0,$values['output_tokens']??0,$values['audio_seconds']??0,$values['cost']??0,$values['latency']??0,$values['status'],$values['error']??null,isset($values['action'])&&$values['action']?json_encode($values['action'],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES):null];
@@ -546,10 +561,13 @@ function handle_assistant_event(string $route,string $method): void
         if(mb_strlen($question)<4||mb_strlen($question)>1000)throw new RuntimeException('Faça uma pergunta entre 4 e 1.000 caracteres.');
         $normalized=assistant_normalize($question);$context=assistant_context($pdo,$question);$action=$context['analytics']['action']??assistant_catalog_action($pdo,$question);
         $questionHash=hash('sha256',$normalized);$contextHash=hash('sha256',$normalized.'|user:'.$userId.'|'.($companyId??0).'|'.$config['mode'].'|'.$config['local_version'].'|'.$context['signature'].'|'.hash('sha256',$context['text']));
-        $cachedStmt=$pdo->prepare('SELECT * FROM assistente_respostas WHERE contexto_hash=? AND reutilizavel=1 LIMIT 1');$cachedStmt->execute([$contextHash]);$cached=$cachedStmt->fetch();
-        // Similar wording alone does not establish permission to reuse another response.
-        // Catalog filters must reflect current records and permissions, not a similar old question.
-        if(($action['type']??'')==='technical_catalog')$cached=false;
+        $liveCatalog=($action['type']??'')==='technical_catalog';$cached=false;
+        if($liveCatalog){
+            // Filters must reflect current records and permissions, not a cached answer.
+            $contextHash=assistant_catalog_response_key($contextHash,$action);
+        }else{
+            $cachedStmt=$pdo->prepare('SELECT * FROM assistente_respostas WHERE contexto_hash=? AND reutilizavel=1 LIMIT 1');$cachedStmt->execute([$contextHash]);$cached=$cachedStmt->fetch();
+        }
         if($cached){
             $pdo->prepare('UPDATE assistente_respostas SET usos=usos+1 WHERE id=?')->execute([(int)$cached['id']]);
             $cost=$inputType==='voz'&&!$browserTranscript?0.017*($audioSeconds/60):0;
@@ -565,8 +583,7 @@ function handle_assistant_event(string $route,string $method): void
         $responseSources=$generated['sources']??$context['sources'];
         $textCost=$useLocal?0:(($generated['input_tokens']/1000000)*1.00+($generated['output_tokens']/1000000)*6.00);
         $audioCost=$inputType==='voz'&&!$browserTranscript?0.017*($audioSeconds/60):0;$cost=$textCost+$audioCost;
-        $save=$pdo->prepare('INSERT INTO assistente_respostas(contexto_hash,pergunta_hash,pergunta_base,pergunta_normalizada,resposta,fontes,modelo_api,validada,reutilizavel,usos,criada_por) VALUES(?,?,?,?,?,?,?,0,1,1,?)');
-        $save->execute([$contextHash,$questionHash,$question,$normalized,$generated['answer'],json_encode($responseSources,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES),$generated['model'],$userId]);$responseId=(int)$pdo->lastInsertId();
+        $responseId=assistant_store_response($pdo,$contextHash,$questionHash,$question,$normalized,$generated,$responseSources,$userId,!$liveCatalog);
         $interactionId=assistant_log($pdo,['user_id'=>$userId,'company_id'=>$companyId,'response_id'=>$responseId,'question'=>$question,'normalized'=>$normalized,'answer'=>$generated['answer'],'input_type'=>$inputType,'origin'=>$useLocal?'local':'ia','input_tokens'=>$generated['input_tokens'],'output_tokens'=>$generated['output_tokens'],'audio_seconds'=>$audioSeconds,'cost'=>$cost,'latency'=>(int)round((microtime(true)-$started)*1000),'status'=>'sucesso','action'=>$action]);
         $_SESSION['assistant_last_interaction_id']=$interactionId;
         $_SESSION['assistant_awaiting_close']=true;
@@ -575,6 +592,10 @@ function handle_assistant_event(string $route,string $method): void
     }catch(Throwable $e){
         if(isset($pdo)&&$pdo instanceof PDO&&$question!==''){
             try{assistant_log($pdo,['user_id'=>(int)(user()['id']??0),'company_id'=>active_company_id(),'question'=>$question,'normalized'=>$normalized?:assistant_normalize($question),'input_type'=>$inputType,'origin'=>'indisponivel','audio_seconds'=>$audioSeconds,'latency'=>(int)round((microtime(true)-$started)*1000),'status'=>'erro','error'=>mb_substr($e->getMessage(),0,500)]);}catch(Throwable){}
+        }
+        if($e instanceof PDOException){
+            error_log('Falha de banco no assistente: SQLSTATE '.($e->errorInfo[0]??$e->getCode()).', driver '.($e->errorInfo[1]??'n/d'));
+            assistant_json(['ok'=>false,'message'=>'Não foi possível concluir a consulta neste momento. Tente novamente em instantes.'],500);
         }
         assistant_json(['ok'=>false,'message'=>$e->getMessage()],422);
     }

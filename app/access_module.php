@@ -227,7 +227,9 @@ function handle_access_post(string $route, string $method): void
     } catch (PDOException $e) {
         if ($pdo && $pdo->inTransaction()) $pdo->rollBack();
         if ($pendingImage && $pendingImage !== $previousImage && $imageModule) remove_module_image($imageModule, $pendingImage);
-        flash('error',$e->getCode()==='23000'?'Não foi possível concluir: documento, e-mail ou nome já cadastrado, ou existem vínculos ativos.':'Não foi possível salvar os dados no banco.');
+        error_log('[Drive Learn acesso] SQLSTATE='.$e->getCode().' driver='.(int)($e->errorInfo[1]??0).' rota='.$route.' acao='.$action);
+        $driver=(int)($e->errorInfo[1]??0);
+        flash('error',$driver===1054&&$route==='usuarios'?'O banco ainda não possui os campos necessários. Importe a migration 043 de telefone e chapa.':($e->getCode()==='23000'?'Não foi possível concluir: e-mail, telefone, chapa ou outro identificador já cadastrado, ou vínculo inválido.':'Não foi possível salvar os dados no banco. Consulte o log PHP.'));
     } catch (Throwable $e) {
         if ($pdo && $pdo->inTransaction()) $pdo->rollBack();
         if ($pendingImage && $pendingImage !== $previousImage && $imageModule) remove_module_image($imageModule, $pendingImage);

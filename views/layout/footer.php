@@ -1,5 +1,6 @@
 </main><footer class="footer">Drive Learn · Volkswagen Caminhões e Ônibus <span>© <?= date('Y') ?> Lucas Paiva · Lux Solution · Todos os direitos reservados.</span></footer></div></div>
-<script src="<?= url('public/assets/js/modal-validation.js') ?>?v=1"></script>
+<script src="<?= url('public/assets/js/modal-validation.js') ?>?v=<?= (int)(@filemtime(__DIR__.'/../../public/assets/js/modal-validation.js')?:1) ?>"></script>
+<input type="hidden" data-session-user value="<?= (int)(user()['id']??0) ?>" data-session-endpoint="<?= url('sessao-status') ?>">
 <?php if(can('library','view')||can('technical_catalog','view')||can('service_desk','view')): $assistantUiConfig=assistant_config(); ?>
 <button class="assistant-launcher" type="button" data-assistant-open aria-label="Abrir o assistente Drive Learn"><i class="bi bi-stars"></i><span>Fale comigo :)</span></button>
 <div class="assistant-backdrop" data-assistant-close hidden></div>

@@ -53,12 +53,19 @@ function url(string $path = ''): string
 }
 
 function e(?string $value): string { return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8'); }
-function redirect(string $path): never { header('Location: ' . url($path)); exit; }
+function redirect(string $path): never {
+    if(($_SERVER['HTTP_X_MODAL_REQUEST']??'')==='1'&&($_SERVER['REQUEST_METHOD']??'')==='POST'&&$path!=='login'&&($_SESSION['flash']['type']??'')==='success'){
+        header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>$_SESSION['flash']['message'],'redirect'=>url($path)],JSON_UNESCAPED_UNICODE);exit;
+    }
+    header('Location: ' . url($path)); exit;
+}
 function csrf_token(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(24)); }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'; }
 function verify_csrf(): void {
     if (!hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
-        http_response_code(419); exit('Sessão expirada. Atualize a página e tente novamente.');
+        http_response_code(419);
+        if(($_SERVER['HTTP_X_MODAL_REQUEST']??'')==='1'){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>'O token de segurança está desatualizado.']);exit;}
+        exit('Sessão expirada. Atualize a página e tente novamente.');
     }
 }
 

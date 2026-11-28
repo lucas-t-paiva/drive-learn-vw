@@ -29,6 +29,10 @@ if ($route === 'logout') {
 
 require_auth();
 if (!refresh_user_session()) { $_SESSION=[]; session_destroy(); redirect('login'); }
+if($route==='sessao-status'){
+    header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store, private');
+    echo json_encode(['csrf'=>csrf_token(),'user_id'=>(int)user()['id']]);exit;
+}
 $data = demo_data();
 $flash = pull_flash();
 require_once __DIR__ . '/../app/access_module.php';

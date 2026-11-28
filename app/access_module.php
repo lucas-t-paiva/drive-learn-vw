@@ -109,8 +109,20 @@ function handle_access_post(string $route, string $method): void
                 $name = trim((string)($_POST['nome'] ?? '')); $email = strtolower(trim((string)($_POST['email'] ?? ''))); $password = (string)($_POST['senha'] ?? '');
                 if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Informe o nome e um e-mail válido.');
                 $existingEmail = $pdo->prepare('SELECT id FROM usuarios WHERE email=?'); $existingEmail->execute([$email]); $preExistingId = (int)$existingEmail->fetchColumn();
+                if($preExistingId&&($action==='create'||$preExistingId!==$id))throw new RuntimeException('E-mail já cadastrado para outra pessoa. Edite a conta existente para gerenciar vínculos.');
+                [$phone,$badge]=user_contacts($pdo,$_POST,$id);
                 if ($action === 'create' && !$preExistingId && strlen($password) < 8) throw new RuntimeException('A senha inicial deve ter pelo menos 8 caracteres.');
                 if ($password !== '' && strlen($password) < 8) throw new RuntimeException('A nova senha deve ter pelo menos 8 caracteres.');
+                if ($selfUpdate) {
+                    // Personal edits must never depend on, or rewrite, administrative memberships.
+                    if ($preExistingId && $preExistingId !== $id) throw new RuntimeException('Este e-mail já pertence a outro usuário.');
+                    $photoQuery=$pdo->prepare('SELECT foto FROM usuarios WHERE id=?');$photoQuery->execute([$id]);
+                    $photo=save_optimized_image('usuarios',$_FILES['foto']??[],$photoQuery->fetchColumn()?:null,600,600);
+                    $sql='UPDATE usuarios SET nome=?,email=?,foto=?,telefone=?,chapa=?';$params=[$name,$email,$photo,$phone,$badge];
+                    if($password!==''){$sql.=',senha_hash=?';$params[]=password_hash($password,PASSWORD_DEFAULT);}
+                    $sql.=' WHERE id=?';$params[]=$id;$pdo->prepare($sql)->execute($params);
+                    refresh_user_session();flash('success','Seus dados foram atualizados.');redirect('usuarios');
+                }
                 $allowedCompanies = manageable_company_ids();
                 $companyIds = array_values(array_unique(array_filter(array_map('intval',(array)($_POST['empresa_ids'] ?? [])))));
                 $brandIds = array_values(array_unique(array_filter(array_map('intval',(array)($_POST['marca_ids'] ?? [])))));
@@ -181,6 +193,7 @@ function handle_access_post(string $route, string $method): void
                 if (!(!empty($existing) && $action === 'create')) $pdo->prepare('UPDATE usuarios SET perfil_id=? WHERE id=?')->execute([(int)$memberships[0][1],$id]);
                 if (!$selfUpdate && !(!empty($existing) && $action === 'create')) $pdo->prepare('DELETE FROM usuario_marcas WHERE usuario_id=?')->execute([$id]);
                 $brandLink=$pdo->prepare('INSERT IGNORE INTO usuario_marcas(usuario_id,marca_id) VALUES(?,?)');
+                $pdo->prepare('UPDATE usuarios SET telefone=?,chapa=? WHERE id=?')->execute([$phone,$badge,$id]);
                 foreach($brandIds as $brandId)$brandLink->execute([$id,$brandId]);
                 $pdo->commit();
                 if ($pendingImage && $previousImage && $pendingImage !== $previousImage) remove_module_image($imageModule, $previousImage);

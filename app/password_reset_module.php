@@ -61,7 +61,7 @@ function password_reset_header_value(string $value): string
     return trim(str_replace(["\r","\n"],' ',$value));
 }
 
-function password_reset_send_mail(string $recipient,string $recipientName,string $code): void
+function password_reset_send_mail(string $recipient,string $recipientName,string $code,array $custom=[]): void
 {
     $config=password_reset_mail_config();
     if($config['host']===''||$config['username']===''||$config['password']===''||!filter_var($config['from_address'],FILTER_VALIDATE_EMAIL)){
@@ -105,7 +105,8 @@ function password_reset_send_mail(string $recipient,string $recipientName,string
             .'</table></td></tr></table></body></html>';
         $plain="Olá, {$recipientName}.\n\nSeu código de recuperação do Drive Learn é: {$code}\n\nO código expira em 2 minutos. Se você não solicitou esta alteração, ignore esta mensagem.";
         $boundary='dl_'.bin2hex(random_bytes(12));
-        $subject='=?UTF-8?B?'.base64_encode('Código para redefinir sua senha · Drive Learn').'?=';
+        $html=$custom['html']??$html;$plain=$custom['plain']??$plain;
+        $subject='=?UTF-8?B?'.base64_encode($custom['subject']??'Código para redefinir sua senha · Drive Learn').'?=';
         $fromName='=?UTF-8?B?'.base64_encode(password_reset_header_value($config['from_name'])).'?=';
         $headers=[
             'Date: '.date(DATE_RFC2822),

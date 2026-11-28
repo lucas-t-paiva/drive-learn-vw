@@ -40,6 +40,7 @@
 
         <?php if(can('users')||can('sectors')||can('permissions')): ?><span class="nav-label">Controle de usuários</span><?php endif; ?>
         <?php if(can('users')): ?><a class="<?= $route==='usuarios'?'active':'' ?>" href="<?= url('usuarios') ?>"><i class="bi bi-people"></i> Usuários</a><?php endif; ?>
+        <?php if(is_master()): ?><a class="<?= $route==='solicitacoes-acesso'?'active':'' ?>" href="<?= url('solicitacoes-acesso') ?>"><i class="bi bi-person-check"></i> Solicitações de acesso</a><?php endif; ?>
         <?php if(can('sectors')): ?><a class="<?= $route==='setores'?'active':'' ?>" href="<?= url('setores') ?>"><i class="bi bi-diagram-3"></i> Setores e equipes</a><?php endif; ?>
         <?php if(can('permissions')): ?><a class="<?= $route==='permissoes'?'active':'' ?>" href="<?= url('permissoes') ?>"><i class="bi bi-shield-lock"></i> Perfis e acessos</a><?php endif; ?>
 

@@ -1,6 +1,28 @@
 <?php
 declare(strict_types=1);
 
+function service_desk_valid_sector(PDO $pdo,mixed $id): ?int
+{
+    $id=(int)$id;if($id<1)return null;
+    $q=$pdo->prepare('SELECT id FROM setores WHERE id=? AND ativo=1');$q->execute([$id]);
+    return $q->fetchColumn()?$id:null;
+}
+
+function handle_service_attachment_download(string $route): void
+{
+    if($route!=='service-desk/anexo')return;
+    if(!can('service_desk','view')){http_response_code(403);exit('Acesso negado.');}
+    $pdo=db();if(!$pdo){http_response_code(503);exit('Serviço indisponível.');}
+    $params=[];$access=service_desk_access_clause($params);array_unshift($params,(int)($_GET['id']??0));
+    $q=$pdo->prepare("SELECT sa.* FROM service_report_attachments sa JOIN service_reports sr ON sr.id=sa.report_id WHERE sa.id=? AND ({$access})");$q->execute($params);$file=$q->fetch();
+    $base=realpath(dirname(__DIR__).'/public/assets/uploads/service-desk');
+    $path=$file?realpath(dirname(__DIR__).'/'.ltrim((string)$file['caminho'],'/')):false;
+    if(!$base||!$path||!str_starts_with(strtolower($path),strtolower($base.DIRECTORY_SEPARATOR))||!is_file($path)){http_response_code(404);exit('Anexo não encontrado.');}
+    header('Content-Type: application/octet-stream');header('X-Content-Type-Options: nosniff');header('Cache-Control: private, no-store');
+    header('Content-Disposition: attachment; filename="anexo-'.(int)$file['id'].'"; filename*=UTF-8\'\''.rawurlencode(basename((string)$file['nome_original'])));
+    header('Content-Length: '.filesize($path));session_write_close();readfile($path);exit;
+}
+
 function service_desk_internal_user(): bool
 {
     return is_master() || in_array((string)(user()['active_company_type'] ?? ''), ['vwco','concessionaria'], true);
@@ -230,6 +252,7 @@ function service_desk_manual_save(PDO $pdo): array
     }else{$brandId=$familyId=$modelId=0;}
     $group=service_desk_group_for_type($type);
     $classification=$origin==='sistema'?service_desk_system_category($pdo,$description,$type):service_desk_classify($pdo,$description,$type);
+    $classification['setor_id']=service_desk_valid_sector($pdo,$classification['setor_id']??null);
     $priority=service_desk_priority_for_classification($pdo,$classification,$type,(string)($classification['criticidade']??'media'));
     $status=$draft?'rascunho':'novo';$now=date('Y-m-d H:i:s');
     $slaFirst=$draft?null:date('Y-m-d H:i:s',time()+((int)$priority['sla_primeira_interacao_minutos']*60));
@@ -354,6 +377,8 @@ function service_desk_create_from_flow(PDO $pdo,array $flow,string $inputType): 
 {
     $current=user();$userId=(int)($current['id']??0);$companyId=active_company_id();
     $vehicle=$flow['vehicle']??[];$category=$flow['category']??service_desk_classify($pdo,(string)$flow['description'],(string)$flow['type']);
+    // Revalidate cached triage references: sectors may have been removed since classification.
+    $category['setor_id']=service_desk_valid_sector($pdo,$category['setor_id']??null);
     $type=(string)($flow['type']??'falha');$origin=(string)($flow['origin']??'veiculo');$group=service_desk_group_for_type($type);
     $priority=service_desk_priority_for_classification($pdo,$category,$type,(string)($category['criticidade']??'media'));
     $title=mb_substr((service_desk_types()[$type]??'Relato').' · '.($origin==='sistema'?'Sistema':($vehicle['modelo']??$vehicle['familia']??$category['nome'])),0,190);
@@ -879,7 +904,7 @@ function load_service_desk_page(): array
                 $message=$pdo->prepare('SELECT sm.*,u.nome usuario_nome FROM service_report_messages sm LEFT JOIN usuarios u ON u.id=sm.usuario_id WHERE sm.report_id=? ORDER BY sm.criado_em');$message->execute([$selectedId]);$data['messages']=$message->fetchAll();
                 $history=$pdo->prepare('SELECT sh.*,u.nome usuario_nome FROM service_report_history sh LEFT JOIN usuarios u ON u.id=sh.usuario_id WHERE sh.report_id=? ORDER BY sh.criado_em DESC');$history->execute([$selectedId]);$data['history']=$history->fetchAll();
                 $solutions=$pdo->prepare('SELECT ss.*,u.nome usuario_nome FROM service_report_solutions ss LEFT JOIN usuarios u ON u.id=ss.usuario_id WHERE ss.report_id=? ORDER BY ss.criado_em DESC');$solutions->execute([$selectedId]);$data['solutions']=$solutions->fetchAll();
-                if($data['attachments_ready']){$attachments=$pdo->prepare('SELECT sa.*,u.nome usuario_nome FROM service_report_attachments sa LEFT JOIN usuarios u ON u.id=sa.usuario_id WHERE sa.report_id=? ORDER BY sa.criado_em');$attachments->execute([$selectedId]);$data['attachments']=$attachments->fetchAll();}
+                if($data['attachments_ready']){$attachments=$pdo->prepare('SELECT sa.*,u.nome usuario_nome FROM service_report_attachments sa LEFT JOIN usuarios u ON u.id=sa.usuario_id WHERE sa.report_id=? ORDER BY sa.criado_em');$attachments->execute([$selectedId]);$data['attachments']=$attachments->fetchAll();foreach($data['attachments'] as &$attachment)$attachment['caminho']='service-desk/anexo?id='.(int)$attachment['id'];unset($attachment);}
                 $rating=$pdo->prepare('SELECT * FROM service_report_satisfaction WHERE report_id=?');$rating->execute([$selectedId]);$data['satisfaction']=$rating->fetch()?:null;
             }
         }

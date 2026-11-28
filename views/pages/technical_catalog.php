@@ -65,6 +65,11 @@ $modelPayload=static function(array $model) use($specLabels):array {
     </form>
 </section>
 
+<section class="panel" style="padding:20px;margin-bottom:20px" data-catalog-saved data-endpoint="<?= url('catalogo-comparacoes') ?>" data-csrf="<?= e(csrf_token()) ?>">
+<h2>Minhas comparações salvas</h2><p>Salve de 2 a 5 veículos como predefinição pessoal. Ao reabrir, serão exibidas as especificações atuais.</p>
+<div class="form-grid"><label class="filter-field"><span class="filter-label">Nome da comparação</span><input maxlength="120" placeholder="Ex.: Extrapesados 6x4 — 540 cv" data-catalog-saved-name></label><button type="button" class="btn primary" data-catalog-save disabled style="align-self:end">Salvar seleção atual</button></div>
+<p data-catalog-saved-notice role="status" aria-live="polite"></p><div data-catalog-saved-list style="display:grid;gap:10px"></div></section>
+<div class="modal" id="catalog-saved-delete-modal" aria-hidden="true"><div class="modal-dialog confirm-dialog"><button class="modal-close" data-modal-close aria-label="Fechar">×</button><div class="modal-content"><h2>Excluir comparação salva?</h2><p>Somente a predefinição pessoal será excluída. Os veículos e suas especificações não serão alterados.</p><div class="modal-actions"><button type="button" class="btn secondary" data-modal-close>Cancelar</button><button type="button" class="btn danger" data-catalog-saved-delete-confirm>Excluir comparação</button></div></div></div></div>
 <section class="catalog-compare-bar" data-catalog-compare-bar hidden>
     <div><span class="compare-icon"><i class="bi bi-columns-gap"></i></span><div><strong>Veículos selecionados</strong><small>Escolha de 2 a 5 modelos para comparar.</small></div></div>
     <div class="compare-selection" data-catalog-selection></div>

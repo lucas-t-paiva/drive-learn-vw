@@ -474,6 +474,8 @@ function model_spreadsheet_import(PDO $pdo, array $file): array
             $id=(int)($row['id']??0);$currentSpecs=[];$existingId=0;$currentSlug='';
             if($id>0){$find=$pdo->prepare('SELECT id,slug,especificacoes FROM modelos WHERE id=?');$find->execute([$id]);$existing=$find->fetch();if(!$existing)throw new RuntimeException("Modelos, linha {$excelRow}: ID {$id} não existe.");$existingId=$id;$currentSlug=(string)($existing['slug']??'');$currentSpecs=json_decode((string)$existing['especificacoes'],true)?:[];}
             else{$find=$pdo->prepare('SELECT id,slug,especificacoes FROM modelos WHERE slug=?');$find->execute([slugify($name)]);$existing=$find->fetch();if($existing){$existingId=(int)$existing['id'];$currentSlug=(string)($existing['slug']??'');$currentSpecs=json_decode((string)$existing['especificacoes'],true)?:[];}}
+            $duplicate=$pdo->prepare('SELECT id FROM modelos WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND id<>? LIMIT 1');$duplicate->execute([$name,$existingId]);
+            if($duplicate->fetchColumn())throw new RuntimeException("Modelos, linha {$excelRow}: já existe outro modelo com este nome. Informe o ID correto para atualizar.");
             foreach($specificationColumns as $column=>$key)$currentSpecs[$key]=trim((string)($row[$column]??''));
             $specifications=json_encode($currentSpecs,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
             $modelSlug=model_import_unique_slug($pdo,$name,$existingId,$currentSlug);

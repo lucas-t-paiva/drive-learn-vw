@@ -1,4 +1,5 @@
 RewriteEngine On
+RewriteRule ^public/assets/uploads/service-desk(?:/|$) - [F,L,NC]
 AddType application/javascript .mjs
 RewriteRule ^(?:app|config|database|scripts|storage|uploads|views)(?:/|$) - [F,L,NC]
 php_value upload_max_filesize 512M

@@ -1,6 +1,34 @@
 <?php
 declare(strict_types=1);
 
+function handle_catalog_saved_comparisons(string $route,string $method): void
+{
+    if($route!=='catalogo-comparacoes')return;
+    header('Content-Type: application/json; charset=utf-8');
+    try{
+        if($method!=='POST'){http_response_code(405);throw new RuntimeException('Método não permitido.');}
+        if(!user()||!can('technical_catalog','view')){http_response_code(403);throw new RuntimeException('Sem permissão para consultar o catálogo.');}
+        verify_csrf();$pdo=db();if(!$pdo)throw new RuntimeException('Banco indisponível.');$uid=(int)user()['id'];
+        $action=(string)($_POST['action']??'list');
+        if($action==='save'){
+            $name=trim((string)($_POST['nome']??''));$ids=array_values(array_unique(array_filter(array_map('intval',(array)($_POST['modelos']??[])))));
+            if($name===''||mb_strlen($name)>120)throw new RuntimeException('Informe um nome de até 120 caracteres.');
+            if(count($ids)<2||count($ids)>5)throw new RuntimeException('Selecione de 2 a 5 modelos.');
+            $marks=implode(',',array_fill(0,count($ids),'?'));
+            $q=$pdo->prepare("SELECT COUNT(*) FROM modelos m JOIN familias f ON f.id=m.familia_id JOIN marcas ma ON ma.id=f.marca_id WHERE m.id IN ({$marks}) AND m.ativo=1 AND f.ativo=1 AND ma.ativo=1");$q->execute($ids);
+            if((int)$q->fetchColumn()!==count($ids))throw new RuntimeException('Um dos modelos não está mais disponível. Atualize o catálogo.');
+            $q=$pdo->prepare('SELECT COUNT(*) FROM catalogo_comparacoes_salvas WHERE usuario_id=?');$q->execute([$uid]);if((int)$q->fetchColumn()>=100)throw new RuntimeException('Limite de 100 comparações salvas. Remova uma antes de salvar outra.');
+            $pdo->prepare('INSERT INTO catalogo_comparacoes_salvas(usuario_id,nome,modelos_json) VALUES(?,?,?)')->execute([$uid,$name,json_encode($ids)]);
+        }elseif($action==='delete'){
+            $q=$pdo->prepare('DELETE FROM catalogo_comparacoes_salvas WHERE id=? AND usuario_id=?');$q->execute([(int)($_POST['id']??0),$uid]);if(!$q->rowCount())throw new RuntimeException('Comparação não encontrada.');
+        }elseif($action!=='list')throw new RuntimeException('Ação inválida.');
+        $q=$pdo->prepare('SELECT id,nome,modelos_json,criado_em FROM catalogo_comparacoes_salvas WHERE usuario_id=? ORDER BY criado_em DESC,id DESC');$q->execute([$uid]);
+        $items=array_map(static function($row){$row['modelos']=json_decode($row['modelos_json'],true);unset($row['modelos_json']);return $row;},$q->fetchAll());
+        echo json_encode(['ok'=>true,'items'=>$items],JSON_UNESCAPED_UNICODE);
+    }catch(Throwable $e){if(http_response_code()<400)http_response_code(422);$message=$e instanceof PDOException?((int)($e->errorInfo[1]??0)===1062?'Já existe uma comparação sua com esse nome. Escolha outro nome.':'Comparações salvas indisponíveis. Confira se a migration 044 foi importada.'):$e->getMessage();echo json_encode(['ok'=>false,'message'=>$message],JSON_UNESCAPED_UNICODE);}
+    exit;
+}
+
 function load_technical_catalog_page(): array
 {
     $pdo = db();

@@ -28,7 +28,7 @@ function report_export_csv(PDO $pdo, string $whereSql, array $params, string $co
     fputcsv($output, ['Data','Treinamento','Categoria','Usuário','E-mail','Empresa','Progresso (%)','Concluído','Nota','Comentário','Melhorias'], ';');
     while ($row = $stmt->fetch()) {
         $values = array_map(static function (mixed $value): mixed {
-            return is_string($value) && preg_match('/^[=+\-@]/u', $value) ? "'".$value : $value;
+            return is_string($value) && preg_match('/^[\s]*[=+\-@]|^[\t\r\n]/u', $value) ? "'".$value : $value;
         }, array_values($row));
         fputcsv($output, $values, ';');
     }

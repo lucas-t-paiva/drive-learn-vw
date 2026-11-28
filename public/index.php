@@ -7,6 +7,8 @@ $route = trim((string)($_GET['route'] ?? ''), '/');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 handle_password_reset_route($route,$method);
+require_once __DIR__ . '/../app/access_requests_module.php';
+if($route==='solicitar-acesso')handle_access_requests($route,$method);
 
 if ($route === 'login') {
     if (user()) redirect('dashboard');
@@ -14,7 +16,7 @@ if ($route === 'login') {
     if ($method === 'POST') {
         verify_csrf();
         if (login_user(trim((string)$_POST['email']), (string)$_POST['password'], isset($_POST['remember']))) redirect('dashboard');
-        $error = 'E-mail ou senha inválidos. Confira os dados e tente novamente.';
+        $error = 'E-mail, telefone, chapa ou senha inválidos. Confira os dados e tente novamente.';
     }
     require __DIR__ . '/../views/login.php'; exit;
 }
@@ -46,6 +48,9 @@ require_once __DIR__ . '/../app/assistant_settings_module.php';
 require_once __DIR__ . '/../app/assistant_module.php';
 require_once __DIR__ . '/../app/model_sheet_reader_module.php';
 require_once __DIR__ . '/../app/benchmark_module.php';
+handle_catalog_saved_comparisons($route,$method);
+handle_service_attachment_download($route);
+handle_access_requests($route,$method);
 
 handle_assistant_event($route,$method);
 handle_model_sheet_reader_event($route,$method);
@@ -186,6 +191,8 @@ if ($route === 'modelos' && $method === 'POST') {
             $familyId = filter_var($_POST['familia_id'] ?? null, FILTER_VALIDATE_INT);
             $name = trim((string)($_POST['nome'] ?? ''));
             if (!$familyId || $name === '' || ($action === 'update' && !$id)) throw new RuntimeException('Informe a família e o nome do modelo.');
+            $duplicate=$pdo->prepare('SELECT id FROM modelos WHERE LOWER(TRIM(nome))=LOWER(TRIM(?)) AND id<>? LIMIT 1');$duplicate->execute([$name,$id?:0]);
+            if($duplicate->fetchColumn())throw new RuntimeException('Já existe um modelo com este nome. Edite o cadastro existente.');
             $family = $pdo->prepare('SELECT id FROM familias WHERE id=? AND ativo=1'); $family->execute([$familyId]);
             if (!$family->fetch()) throw new RuntimeException('Selecione uma família ativa.');
 

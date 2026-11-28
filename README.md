@@ -1,35 +1,38 @@
 # Drive Learn VWCO
 
-MVP responsivo de treinamento para frotas Volkswagen Caminhões e Ônibus, construído em PHP 8, MySQL, HTML, CSS e JavaScript, sem dependências externas.
+Plataforma PHP de catálogo técnico multimarcas, treinamentos, benchmarking de componentes e relatos de campo. Inclui assistente local ou integrado à API, controle de acesso por empresa e marca e Service Desk com histórico e SLA.
 
-## Rodar no XAMPP
+## Documentação para desenvolvimento
 
-1. Copie esta pasta para `C:\\xampp\\htdocs\\drive-learn-vw` (ou crie um VirtualHost apontando para ela).
-2. Inicie Apache e MySQL no XAMPP.
-3. Importe `database/schema.sql` no banco `drive-learn-vw` pelo phpMyAdmin.
-4. Execute `C:\xampp\php\php.exe database\migrate_access_control.php` para criar empresas, localidades, vínculos e perfis de acesso.
-5. Execute `C:\xampp\php\php.exe database\migrate_fleet.php` para criar o cadastro de normas de emissões e evoluir a frota.
-6. Ajuste as credenciais em `config/database.php`, se necessário.
-7. Abra `http://localhost/drive-learn-vw/`.
+Comece pelo [índice técnico](docs/desenvolvimento/README.md). Ele reúne arquitetura, módulos, dados, integrações, configuração, publicação, testes e limitações. Referência do código local em 27/11/2026; dados e configuração do ambiente publicado precisam ser conferidos pelo responsável pela implantação.
 
-Enquanto o banco não estiver disponível, a aplicação entra automaticamente em **modo demonstração**.
+## Ambiente local
 
-## Acesso inicial após importar o banco
+1. Use `C:\xampp\htdocs\drive-learn-vw` como cópia de trabalho do XAMPP. Não confunda com cópias em OneDrive.
+2. Configure Apache com `mod_rewrite` e PHP 8. Homologue a versão exata da hospedagem.
+3. Crie `.env` a partir de `.env.example`, com um banco de desenvolvimento. MySQL local não é obrigatório; o banco pode ser remoto.
+4. Restaure um backup sanitizado atualizado ou prepare uma instalação nova pelo [guia de banco](docs/desenvolvimento/BANCO_DE_DADOS.md). `schema.sql` sozinho não representa toda a evolução.
+5. Configure `.env.mail` para SMTP e, opcionalmente, `.env.ai` para IA. Nunca versione credenciais.
+6. Inicie o Apache e abra `http://localhost/drive-learn-vw/`.
 
-- E-mail: `admin@drivelearn.local`
-- Senha: `Admin@123`
-
-Troque essa senha antes de publicar.
+Falha de conexão não autoriza login de demonstração. O fallback exige ambiente local e `DRIVE_LEARN_DEMO=1` no processo, exclusivamente para demonstração isolada. Não use em produção.
 
 ## Estrutura
 
-- `app/`: autenticação, autorização, dados e helpers
-- `config/`: configurações e conexão PDO
-- `database/`: esquema MySQL e carga inicial
-- `public/`: ponto de entrada e assets
-- `views/`: layout e páginas
-- `uploads/`: anexos e imagens enviados pelo sistema
+| Pasta | Responsabilidade |
+| --- | --- |
+| `app/` | Domínio, autenticação, permissões e handlers |
+| `views/` | Páginas e layout PHP |
+| `public/` | Front controller, JavaScript, CSS e arquivos públicos |
+| `config/` | Configuração PDO |
+| `database/` | Schema, scripts históricos e migrations |
+| `scripts/` | Carga, auditoria e implantação |
+| `storage/` | Sessões e artefatos de execução |
+| `docs/` | Documentação e histórico de pesquisas |
+| `.github/workflows/` | Publicação via GitHub Actions e FTPS |
 
-## Módulos do MVP
+## Publicação
 
-Dashboard, biblioteca de treinamentos, frota do cliente, famílias, modelos, categorias, subcategorias, vídeos, clientes, usuários, perfis/permissões, histórico e avaliações.
+O workflow publica código, mas **não executa migrations**. Faça backup do banco e arquivos, importe o SQL compatível no banco correto e valide os fluxos. Não sobrescreva uploads ou `.env` da hospedagem com os do desenvolvimento.
+
+Consulte [operação](docs/desenvolvimento/PUBLICACAO_E_OPERACAO.md) e [testes](docs/desenvolvimento/TESTES_E_HOMOLOGACAO.md). Credenciais eventualmente presentes em cargas históricas devem ser substituídas; não são credenciais de produção documentadas.

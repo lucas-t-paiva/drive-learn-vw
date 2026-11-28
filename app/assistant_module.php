@@ -38,7 +38,7 @@ function assistant_config(): array
     return [
         'key'=>trim((string)(getenv('OPENAI_API_KEY')?:'')),
         'mode'=>$mode,
-        'local_version'=>'3',
+        'local_version'=>'5',
         'text_model'=>trim((string)(getenv('OPENAI_TEXT_MODEL')?:'gpt-5.6-luna')),
         'transcribe_model'=>trim((string)(getenv('OPENAI_TRANSCRIBE_MODEL')?:'gpt-realtime-whisper')),
         'timeout'=>max(15,min(120,(int)(getenv('OPENAI_TIMEOUT')?:45))),
@@ -96,8 +96,12 @@ function assistant_requested_limit(string $normalized,int $default=3): int
 
 function assistant_system_analytics(PDO $pdo,string $question): ?array
 {
+    if(!can('fleet','view'))return null;
     $normalized=assistant_normalize($question);
-    if(!preg_match('/\b(frota|frotas|cliente|clientes|marca|marcas|veiculo|veiculos|regiao|estado|cidade|ranking|alta)\b/',$normalized))return null;
+    // Mentioning a brand or vehicle is not an instruction to aggregate customer fleets.
+    $fleetIntent=(bool)preg_match('/\b(frota|frotas|cliente|clientes|ranking|em alta|mais vendidos|maior presenca)\b/',$normalized);
+    $catalogIntent=(bool)preg_match('/\b(compar\w*|catalogo|potencia|tracao|especificacoes)\b/',$normalized);
+    if(!$fleetIntent||($catalogIntent&&!preg_match('/\b(frota|frotas|cliente|clientes)\b/',$normalized)))return null;
     $allowed=array_values(array_unique(array_filter(array_map('intval',accessible_client_company_ids()))));
     if(!$allowed)return null;
     $marks=implode(',',array_fill(0,count($allowed),'?'));
@@ -139,6 +143,7 @@ function assistant_context(PDO $pdo,string $question): array
 {
     $terms=assistant_terms(assistant_normalize($question));
     $accessParams=[];$access=library_video_access_sql($accessParams,'v');
+    if(!can('library','view')){$access='1=0';$accessParams=[];}
     $videoStmt=$pdo->prepare("SELECT v.id,v.titulo,v.descricao,v.transcricao,v.resumo_ia,v.atualizado_em,c.nome categoria_nome,s.nome subcategoria_nome FROM videos v JOIN categorias c ON c.id=v.categoria_id LEFT JOIN subcategorias s ON s.id=v.subcategoria_id WHERE v.status='publicado' AND {$access} ORDER BY v.atualizado_em DESC LIMIT 80");
     $videoStmt->execute($accessParams);$videoRows=$videoStmt->fetchAll();
     foreach($videoRows as &$row)$row['_score']=assistant_score(implode(' ',[$row['titulo'],$row['descricao'],$row['transcricao'],$row['resumo_ia'],$row['categoria_nome'],$row['subcategoria_nome']]),$terms);
@@ -155,6 +160,7 @@ function assistant_context(PDO $pdo,string $question): array
 
     $modelParams=[];$scope='';
     if(!is_master()){$scope=' AND EXISTS(SELECT 1 FROM usuario_marcas um WHERE um.usuario_id=? AND um.marca_id=ma.id)';$modelParams[]=(int)(user()['id']??0);}
+    if(!can('technical_catalog','view'))$scope.=' AND 1=0';
     $modelStmt=$pdo->prepare("SELECT m.id,m.nome,m.descricao,m.motor,m.potencia,m.torque,m.transmissao,m.pbt,m.pbtc,m.relacao_reducao,JSON_UNQUOTE(JSON_EXTRACT(m.especificacoes,'$.entre_eixos')) AS entre_eixos,m.especificacoes,m.criado_em AS atualizado_em,f.nome familia_nome,ma.nome marca_nome FROM modelos m JOIN familias f ON f.id=m.familia_id JOIN marcas ma ON ma.id=f.marca_id WHERE m.ativo=1{$scope} ORDER BY m.criado_em DESC LIMIT 160");
     $modelStmt->execute($modelParams);$modelRows=$modelStmt->fetchAll();
     foreach($modelRows as &$row)$row['_score']=assistant_score(implode(' ',array_map(static fn($v):string=>is_scalar($v)?(string)$v:'',array_values($row))),$terms);
@@ -193,31 +199,48 @@ function assistant_catalog_action(PDO $pdo,string $question): ?array
     $limit=4;
     if(preg_match('/\b([2-5])\s+(?:veiculos?|modelos?|caminhoes?|onibus|vans?)\b/',$normalized,$match))$limit=(int)$match[1];
     $configuration='';
-    if(preg_match('/\b\d+x\d+\b/',$normalized,$match))$configuration=$match[0];
+    if(preg_match('/\b(\d+)\s*x\s*(\d+)\b/',$normalized,$match))$configuration=$match[1].'x'.$match[2];
+    $requestedPower=null;
+    if(preg_match('/\b(\d{2,4})\s*(?:cv|cavalos)\b/',$normalized,$powerMatch))$requestedPower=(int)$powerMatch[1];
+    $brandAliases=['volkswagen'=>'vwco|vw|volks|volkswagen','mercedes'=>'mercedes|mercedes-benz','scania'=>'scania','volvo'=>'volvo','iveco'=>'iveco','daf'=>'daf','byd'=>'byd'];$requestedBrands=[];
+    foreach($brandAliases as $brand=>$aliases)if(preg_match('/\b(?:'.$aliases.')\b/',$normalized))$requestedBrands[]=$brand;
     $params=[];$scope='';
     if(!is_master()){$scope=' AND EXISTS(SELECT 1 FROM usuario_marcas um WHERE um.usuario_id=? AND um.marca_id=ma.id)';$params[]=(int)(user()['id']??0);}
     $stmt=$pdo->prepare("SELECT m.id,m.nome,m.descricao,m.motor,m.potencia,m.torque,m.transmissao,m.pbt,m.pbtc,m.relacao_reducao,JSON_UNQUOTE(JSON_EXTRACT(m.especificacoes,'$.entre_eixos')) AS entre_eixos,m.especificacoes,f.nome familia_nome,ma.id marca_id,ma.nome marca_nome,f.tipo_veiculo FROM modelos m JOIN familias f ON f.id=m.familia_id AND f.ativo=1 JOIN marcas ma ON ma.id=f.marca_id AND ma.ativo=1 WHERE m.ativo=1{$scope} ORDER BY ma.nome,f.nome,m.nome");
-    $stmt->execute($params);$rows=$stmt->fetchAll();$candidates=[];$mentionedBrands=[];
+    $stmt->execute($params);$rows=$stmt->fetchAll();$candidates=[];$mentionedBrands=[];$matchedBrands=[];
     foreach($rows as $row){
         $specs=json_decode((string)($row['especificacoes']??''),true);if(!is_array($specs))$specs=[];
         $haystack=assistant_normalize(implode(' ',array_filter([$row['marca_nome'],$row['familia_nome'],$row['nome'],$row['descricao'],$row['motor'],$row['potencia'],$row['torque'],$row['transmissao'],$row['pbt'],$row['pbtc'],$row['relacao_reducao'],$row['entre_eixos'],json_encode($specs,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)])));
-        if($configuration!==''&&!str_contains($haystack,$configuration))continue;
+        $traction=assistant_normalize(implode(' ',[$specs['configuracao']??'',$row['nome'],$row['familia_nome']]));
+        $traction=preg_replace('/(\d+)\s*x\s*(\d+)/','$1x$2',$traction);
+        if($configuration!==''&&!preg_match('/\b'.preg_quote($configuration,'/').'(?:t|r)?\b/',$traction))continue;
+        $power=(string)($row['potencia']??'');$cv=null;
+        if(preg_match('/\b(\d{2,4})(?:[.,]0+)?\s*(?:cv|cavalos|hp)\b/i',$power,$pm))$cv=(int)$pm[1];
+        elseif(!preg_match('/\bkw\b/i',$power)&&preg_match('/^\s*(\d{2,4})\b/',$power,$pm))$cv=(int)$pm[1];
+        if($requestedPower!==null&&$cv!==$requestedPower)continue;
         $brandNormalized=assistant_normalize((string)$row['marca_nome']);
+        if($requestedBrands&&!array_filter($requestedBrands,static fn($brand)=>str_contains($brandNormalized,$brand)))continue;
+        foreach($requestedBrands as $brand)if(str_contains($brandNormalized,$brand))$matchedBrands[$brand]=true;
         $brandMentioned=str_contains($normalized,$brandNormalized);
+        if(str_contains($brandNormalized,'volkswagen')&&preg_match('/\b(?:vwco|vw|volks)\b/',$normalized))$brandMentioned=true;
         foreach(explode(' ',$brandNormalized) as $word)if(strlen($word)>=3&&str_contains($normalized,$word))$brandMentioned=true;
         if($brandMentioned)$mentionedBrands[(int)$row['marca_id']]=true;
         $row['_score']=assistant_score($haystack,assistant_terms($normalized))+($brandMentioned?12:0)+(str_contains($normalized,assistant_normalize((string)$row['familia_nome']))?16:0);
         $candidates[]=$row;
     }
-    if(!$candidates)return null;
+    $missingBrands=array_values(array_diff($requestedBrands,array_keys($matchedBrands)));
+    $criteria=trim(implode(' · ',array_filter([$configuration,$requestedPower!==null?$requestedPower.' cv':null])));
+    $missingNote=$missingBrands?'Sem correspondência exata no catálogo autorizado para: '.implode(', ',array_map(static fn($b)=>$b==='volkswagen'?'VWCO':strtoupper($b),$missingBrands)).'. Isso pode indicar ausência do modelo, especificação não preenchida ou restrição de acesso; não significa ausência no mercado.':'';
+    if(!$candidates)return ['type'=>'technical_catalog','models'=>[],'answer'=>'Não encontrei modelos que atendam simultaneamente aos filtros '.($criteria?:'informados').'. '.$missingNote.' Posso ampliar a potência ou a tração na próxima consulta.'];
     usort($candidates,static fn(array $a,array $b):int=>$b['_score']<=>$a['_score']);
     $chosen=[];
     foreach(array_keys($mentionedBrands) as $brandId)foreach($candidates as $candidate)if((int)$candidate['marca_id']===$brandId){$chosen[(int)$candidate['id']]=$candidate;break;}
     foreach($candidates as $candidate){if(count($chosen)>=$limit)break;$chosen[(int)$candidate['id']]=$candidate;}
-    if(count($chosen)<2)return null;
+    if(!$chosen)return null;
     $chosen=array_slice(array_values($chosen),0,$limit);
     return [
         'type'=>'technical_catalog',
+        'criteria'=>$criteria,'missing_note'=>$missingNote,'total_matches'=>count($candidates),
         'label'=>count($chosen).' veículos encontrados'.($configuration!==''?" em {$configuration}":''),
         'route'=>'catalogo-tecnico',
         'query'=>array_filter(['q'=>$configuration,'tipo'=>$chosen[0]['tipo_veiculo']??'']),
@@ -310,20 +333,26 @@ function assistant_local_video_answer(array $video,string $question): string
 
 function assistant_local_answer(string $question,array $context,?array $action): array
 {
-    if($context['analytics']??null)return ['answer'=>$context['analytics']['answer'],'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>[],'analises'=>[['titulo'=>$context['analytics']['title']]]]];
+    if(($action['type']??'')==='technical_catalog'&&!($action['models']??[]))return ['answer'=>$action['answer'],'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>[],'analises'=>[]]];
     if($action&&($action['models']??[])){
         $lines=[];
         foreach($action['models'] as $model){
             $specs=array_filter([
+                $model['motor']?'motor '.$model['motor']:null,
                 $model['power']?'potência '.$model['power']:null,
                 $model['torque']?'torque '.$model['torque']:null,
                 $model['pbt']?'PBT '.$model['pbt']:null,
+                $model['pbtc']?'PBTC '.$model['pbtc']:null,
                 $model['wheelbase']?'entre-eixos '.$model['wheelbase']:null,
             ]);
-            $lines[]=$model['name'].($specs?' — '.implode(', ',$specs):'');
+            $lines[]=$model['name']."\n".implode("\n",array_map(static fn($s)=>'  • '.ucfirst($s),$specs));
         }
-        return ['answer'=>"Encontrei ".count($lines)." veículos compatíveis no catálogo:\n\n• ".implode("\n• ",$lines)."\n\nUse o botão abaixo para abrir os filtros e comparar as especificações completas.",'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>array_map(static fn(array $model):array=>['id'=>$model['id'],'nome'=>$model['name'],'marca'=>''],$action['models']),'analises'=>[]]];
+        $answer='Comparação do Catálogo Técnico'.(!empty($action['criteria'])?' — '.$action['criteria']:'')."\n\nEncontrei ".($action['total_matches']??count($lines)).' modelo(s) compatível(is); mostrando '.count($lines).":\n\n".implode("\n\n",$lines);
+        if(!empty($action['missing_note']))$answer.="\n\n".$action['missing_note'];
+        $answer.="\n\nOs valores são os cadastrados no catálogo; não representam uma avaliação de superioridade. Abra o comparador para consultar todas as especificações.";
+        return ['answer'=>$answer,'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>array_map(static fn(array $model):array=>['id'=>$model['id'],'nome'=>$model['name'],'marca'=>''],$action['models']),'analises'=>[]]];
     }
+    if($context['analytics']??null)return ['answer'=>$context['analytics']['answer'],'input_tokens'=>0,'output_tokens'=>0,'model'=>'local-rules','sources'=>['videos'=>[],'modelos'=>[],'analises'=>[['titulo'=>$context['analytics']['title']]]]];
     $evidence=$context['evidence']??[];
     usort($evidence,static fn(array $a,array $b):int=>($b['score']??0)<=>($a['score']??0));
     $videoEvidence=array_values(array_filter($evidence,static fn(array $item):bool=>$item['type']==='video'));
@@ -439,7 +468,7 @@ function handle_assistant_event(string $route,string $method): void
     $started=microtime(true);$question='';$normalized='';$inputType='texto';$audioSeconds=max(0,min(60,(int)($_POST['audio_segundos']??0)));$browserTranscript=false;$assistantAction=trim((string)($_POST['assistant_action']??''));
     try{
         verify_csrf();
-        if(!can('library','view')&&!can('service_desk','view'))throw new RuntimeException('Você não possui acesso ao assistente.');
+        if(!can('library','view')&&!can('technical_catalog','view')&&!can('service_desk','view'))throw new RuntimeException('Você não possui acesso ao assistente.');
         $pdo=db();if(!$pdo||!database_ready())throw new RuntimeException('Banco de dados indisponível.');
         $config=assistant_config();$userId=(int)(user()['id']??0);$companyId=active_company_id();
         $used=assistant_daily_usage($pdo,$userId);$hadServiceFlow=isset($_SESSION['service_desk_flow']);
@@ -469,13 +498,15 @@ function handle_assistant_event(string $route,string $method): void
                 assistant_json(array_merge(['ok'=>true,'question'=>$question,'cached'=>false,'local'=>true,'remaining'=>max(0,$config['daily_limit']-$used-1),'sources'=>[]],$flowResponse));
             }
         }
-        if(!can('library','view'))throw new RuntimeException('Seu perfil permite registrar relatos, mas não consultar treinamentos.');
+        if(!can('library','view')&&!can('technical_catalog','view'))throw new RuntimeException('Seu perfil permite registrar relatos, mas não consultar treinamentos ou catálogo.');
         if($used>=$config['daily_limit'])throw new RuntimeException("Você atingiu o limite diário de {$config['daily_limit']} consultas. O registro de relatos no Service Desk continua disponível.");
         if(mb_strlen($question)<4||mb_strlen($question)>1000)throw new RuntimeException('Faça uma pergunta entre 4 e 1.000 caracteres.');
         $normalized=assistant_normalize($question);$context=assistant_context($pdo,$question);$action=$context['analytics']['action']??assistant_catalog_action($pdo,$question);
-        $questionHash=hash('sha256',$normalized);$contextHash=hash('sha256',$normalized.'|'.($companyId??0).'|'.$config['mode'].'|'.$config['local_version'].'|'.$context['signature']);
+        $questionHash=hash('sha256',$normalized);$contextHash=hash('sha256',$normalized.'|user:'.$userId.'|'.($companyId??0).'|'.$config['mode'].'|'.$config['local_version'].'|'.$context['signature'].'|'.hash('sha256',$context['text']));
         $cachedStmt=$pdo->prepare('SELECT * FROM assistente_respostas WHERE contexto_hash=? AND reutilizavel=1 LIMIT 1');$cachedStmt->execute([$contextHash]);$cached=$cachedStmt->fetch();
-        if(!$cached)$cached=assistant_similar_validated_response($pdo,$normalized);
+        // Similar wording alone does not establish permission to reuse another response.
+        // Catalog filters must reflect current records and permissions, not a similar old question.
+        if(($action['type']??'')==='technical_catalog')$cached=false;
         if($cached){
             $pdo->prepare('UPDATE assistente_respostas SET usos=usos+1 WHERE id=?')->execute([(int)$cached['id']]);
             $cost=$inputType==='voz'&&!$browserTranscript?0.017*($audioSeconds/60):0;

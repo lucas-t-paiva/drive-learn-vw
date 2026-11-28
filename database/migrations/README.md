@@ -44,9 +44,14 @@ Faça um backup antes de importar. No phpMyAdmin, selecione o banco correto e im
 39. `20261027_039_corrige_benchmark_fh_para_fmx.sql` — corrige a referência Volvo do levantamento de campo de FH 540 para FMX 540.
 40. `20261029_040_benchmark_gestao_registros.sql` — identifica a origem manual, importada ou gerada por IA das análises e habilita a gestão rastreável dos registros.
 
-Cada arquivo registra sua versão em `schema_migrations`. Os arquivos foram preparados para uma única importação; não edite nem pule a ordem.
+41. `20261119_041_auditoria_fenatran_oficial.sql` — eActros 600 LS 4x2, BYD eT35/eT75 e ficha oficial; preserva a ressalva de disponibilidade comercial da fonte BYD.
+42. `20261127_042_solicitacoes_acesso.sql` — fila de solicitações de acesso e revisão em lote.
+43. `20261127_043_usuarios_identificadores.sql` — telefone/chapa, índices únicos e nome normalizado de modelos; duplicidades antigas exigem revisão.
+44. `20261127_044_catalogo_comparacoes_salvas.sql` — predefinições pessoais do comparador técnico.
 
-O catálogo técnico grava exclusivamente fontes classificadas como `ficha_tecnica`. Nenhum manual de proprietário ou de operação é cadastrado por essas migrações.
+Cada arquivo registra sua versão em `schema_migrations`, mas o registro não substitui verificar estrutura e dados. Não edite migrations já aplicadas sem avaliar os ambientes existentes. A segurança de reexecução varia por arquivo: revise os comandos e teste numa cópia antes de reaplicar. Veja o [guia de banco](../../docs/desenvolvimento/BANCO_DE_DADOS.md).
+
+Documentos técnicos usam `ficha_tecnica`; páginas oficiais de referência também podem usar `outro`. Uma página HTML não deve ser apresentada como PDF de ficha técnica. Preserve a classificação de cada fonte.
 
 Nas atualizações 003 e 004, envie também os arquivos novos de `public/assets/images/modelos` para o mesmo caminho na hospedagem antes de abrir o catálogo.
 

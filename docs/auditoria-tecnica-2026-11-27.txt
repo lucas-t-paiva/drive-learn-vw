@@ -1,0 +1,71 @@
+DRIVE LEARN - REVISAO TECNICA DE 27/11/2026
+
+Escopo: projeto C:\xampp\htdocs\drive-learn-vw.
+Revisao estatica geral, leitura dirigida dos fluxos criticos e testes com fixtures.
+Nao houve conexao de teste ao banco da HostGator, alteracao de dados, commit ou push.
+Nao equivale a homologacao integral nem a teste de penetracao.
+
+CORRECOES
+
+Autenticacao:
+- Fallback de demonstracao local nao e mais ativado por falha do banco.
+  Agora exige ambiente local e DRIVE_LEARN_DEMO=1 explicitamente.
+- Login informa indisponibilidade do banco, sem sugerir credenciais ficticias.
+
+Assistente:
+- Cache exato vinculado ao usuario, empresa e conteudo atual do contexto.
+- Removida a reutilizacao global por mera semelhanca textual da pergunta.
+- Consulta de videos, modelos e analises de frota respeita a permissao de cada modulo.
+- Mantida a correcao de intencao catalogo versus frota.
+
+Service Desk:
+- Referencias de setor ativo revalidadas tanto no chat quanto no formulario.
+- Anexos agora passam por rota autenticada, com verificacao do acesso ao chamado,
+  confinamento do caminho, download como anexo e bloqueio de cache compartilhado.
+- Acesso HTTP direto a pasta de anexos bloqueado nos dois .htaccess.
+  Links diretos antigos deixam de funcionar: use o link do chamado.
+
+Cadastros e interface:
+- Modal reconhece redirecionamento para login durante o salvamento e preserva os dados,
+  em vez de interpretar a resposta como sucesso e recarregar a pagina.
+- Importacao de modelos aplica a verificacao de nome duplicado antes da gravacao,
+  inclusive quando o indice da migration 043 ainda nao pode ser criado por duplicidades antigas.
+- Mensagem de erro das solicitacoes inclui a dependencia das migrations 042 e 043.
+
+Tabelas:
+- Carregamento em lote possui limite de tempo por requisicao e limite total.
+- Ao atingir limite de paginas ou falhar, preserva a pagina original e avisa que
+  os filtros locais nao abrangem todos os registros. Nao apresenta carga truncada como completa.
+
+Benchmark e relatorios:
+- Remocao de arquivo do benchmark exige confinamento real a pasta de evidencias,
+  sem aceitar diretorio irmao com prefixo de nome semelhante.
+- Exportacao CSV tambem neutraliza formulas precedidas de espacos e controles.
+
+VERIFICACOES
+
+- 55 arquivos PHP: sintaxe valida na checagem geral.
+- 10 arquivos JavaScript: sintaxe valida na checagem geral.
+- Arquivos alterados revalidados apos as correcoes.
+- tests/assistant_catalog_regression.php: roteamento, marcas, potencia, tracao,
+  prioridade da resposta e aviso de marcas sem correspondencia.
+- tests/core_audit_regression.php: normalizacao de telefone e setores ativos,
+  inexistentes ou ausentes, sem conectar ao banco configurado.
+- Leitura dirigida adicional de contratos de permissao e gravacao em usuarios,
+  solicitacoes, marcas, frota, setores, prioridades, taxonomia, biblioteca,
+  comparacoes pessoais, importacao e leitor de ficha tecnica.
+
+PENDENCIAS DE HOMOLOGACAO
+
+- Validar com contas reais de Master, cliente e colaborador VWCO.
+- Confirmar SMTP e recebimento dos avisos de acesso; nenhum e-mail de teste foi enviado.
+- Testar aprovacao em lote, concorrencia de cadastros e migrations 042/043/044 no ambiente de teste.
+- Resolver duplicidades de modelos indicadas pela migration 043 antes de criar o indice unico.
+- Confirmar que .htaccess e mod_rewrite sao respeitados no Apache publicado:
+  URL direta de anexo deve ser bloqueada; download via chamado permitido apenas ao autorizado.
+- Testar anexos pequenos/grandes, rascunhos, transicoes de SLA e formularios em celular.
+- Tabelas continuam utilizando carregamento de HTML paginado para filtrar localmente;
+  bases grandes se beneficiariam de paginacao e filtros efetivamente server-side.
+- Confirmar aspecto visual dos filtros e comportamento em navegadores reais.
+
+Nao ha nova migration nesta revisao. Migrations anteriores continuam necessarias.

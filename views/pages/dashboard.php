@@ -31,6 +31,7 @@ $today=$weekdays[(int)date('w')].', '.date('j').' de '.$months[(int)date('n')-1]
     <section><div class="section-heading compact"><div><h2>Seu progresso</h2><p>Catálogo disponível no ambiente atual.</p></div></div><article class="progress-card"><div class="donut" style="--dashboard-progress:<?= (int)$dashboardProgress['percent'] ?>%"><span><?= (int)$dashboardProgress['percent'] ?><small>%</small></span></div><div><strong><?= $dashboardProgress['percent']>=70?'Excelente ritmo!':($dashboardProgress['percent']>0?'Continue avançando!':'Pronto para começar?') ?></strong><p>Você concluiu <?= (int)$dashboardProgress['completed'] ?> de <?= (int)$dashboardProgress['available'] ?> treinamentos disponíveis.</p><div class="legend"><span><i class="done"></i>Concluídos <?= (int)$dashboardProgress['completed'] ?></span><span><i></i>Pendentes <?= (int)$dashboardProgress['pending'] ?></span></div></div></article></section>
 </div>
 
+<?php if(is_master()||(user()['active_company_type']??'')==='cliente'): ?>
 <div class="section-heading fleet-heading"><div><h2>Veículos do seu escopo</h2><p>Modelos cadastrados nas frotas e seus treinamentos compatíveis.</p></div><a href="<?= url('frota') ?>">Ver frota completa <i class="bi bi-arrow-right"></i></a></div>
 <section class="technical-vehicle-grid dashboard-vehicle-grid">
 <?php if(!$dashboardModels): ?><article class="empty-fleet-card"><i class="bi bi-truck"></i><div><h3>Nenhuma frota cadastrada</h3><p>Adicione os modelos da empresa para liberar treinamentos compatíveis e indicadores de frota.</p><?php if(can('fleet','create')): ?><a class="btn primary" href="<?= url('frota') ?>">Cadastrar frota</a><?php endif; ?></div></article><?php endif; ?>
@@ -61,3 +62,4 @@ $today=$weekdays[(int)date('w')].', '.date('j').' de '.$months[(int)date('n')-1]
 </article>
 <?php endforeach; ?>
 </section>
+<?php endif; ?>

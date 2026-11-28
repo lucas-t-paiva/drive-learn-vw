@@ -60,7 +60,7 @@ function benchmark_remove_evidence_file(?string $file): void
     if(!$file||!str_starts_with($file,'/public/assets/uploads/benchmark/'))return;
     $public=dirname(__DIR__).'/public';$relative=(string)preg_replace('#^/public#','',$file);$absolute=$public.str_replace('/',DIRECTORY_SEPARATOR,$relative);
     $base=realpath($public.'/assets/uploads/benchmark');$directory=realpath(dirname($absolute));
-    if($base&&$directory&&str_starts_with(strtolower($directory),strtolower($base))&&is_file($absolute))@unlink($absolute);
+    if($base&&$directory&&($directory===$base||str_starts_with(strtolower($directory),strtolower($base.DIRECTORY_SEPARATOR)))&&is_file($absolute))@unlink($absolute);
 }
 
 function handle_benchmark_post(string $route,string $method): void

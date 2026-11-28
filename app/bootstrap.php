@@ -64,6 +64,10 @@ function verify_csrf(): void {
 
 function flash(string $type, string $message): void
 {
+    if($type==='error'&&($_SERVER['HTTP_X_MODAL_REQUEST']??'')==='1'){
+        http_response_code(422);header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok'=>false,'message'=>$message],JSON_UNESCAPED_UNICODE);exit;
+    }
     $_SESSION['flash'] = ['type' => $type, 'message' => $message];
 }
 
@@ -459,13 +463,35 @@ function restore_remembered_user(): bool
     }catch(Throwable $e){return false;}
 }
 
+function user_phone(string $value): ?string
+{
+    $digits=preg_replace('/\D/','',$value)?:'';
+    if($digits==='')return null;
+    if(in_array(strlen($digits),[12,13],true)&&str_starts_with($digits,'55'))$digits=substr($digits,2);
+    if(!in_array(strlen($digits),[10,11],true))throw new RuntimeException('Informe um telefone brasileiro com DDD.');
+    return $digits;
+}
+function user_contacts(PDO $pdo,array $input,int $id=0): array
+{
+    $phone=user_phone((string)($input['telefone']??''));$badge=mb_strtoupper(trim((string)($input['chapa']??'')))?:null;
+    if($badge!==null&&(!preg_match('/^[\p{L}\p{N}._-]{1,80}$/u',$badge)))throw new RuntimeException('A chapa deve conter até 80 letras, números, ponto, hífen ou sublinhado.');
+    foreach(['telefone'=>$phone,'chapa'=>$badge] as $field=>$value)if($value!==null){$q=$pdo->prepare("SELECT id FROM usuarios WHERE {$field}=? AND id<>?");$q->execute([$value,$id]);if($q->fetchColumn())throw new RuntimeException(ucfirst($field).' já cadastrado para outra pessoa.');}
+    return [$phone,$badge];
+}
 function login_user(string $email, string $password, bool $remember = false, string $demoRole = ''): bool
 {
     $pdo = db();
     if ($pdo && database_ready()) {
-        $stmt = $pdo->prepare('SELECT u.*, r.nome role_name, r.slug role_slug FROM usuarios u JOIN perfis r ON r.id=u.perfil_id WHERE u.email=? AND u.ativo=1 LIMIT 1');
-        $stmt->execute([$email]);
+        $identity=trim($email);try{$phone=user_phone($identity);}catch(RuntimeException){$phone=null;}
+        try{
+            $stmt=$pdo->prepare('SELECT u.*,r.nome role_name,r.slug role_slug FROM usuarios u JOIN perfis r ON r.id=u.perfil_id WHERE u.ativo=1 AND (u.email=? OR u.telefone=? OR u.chapa=?) LIMIT 2');
+            $stmt->execute([$identity,$phone,mb_strtoupper($identity)]);
+        }catch(PDOException $e){
+            if((int)($e->errorInfo[1]??0)!==1054)throw $e;
+            $stmt=$pdo->prepare('SELECT u.*,r.nome role_name,r.slug role_slug FROM usuarios u JOIN perfis r ON r.id=u.perfil_id WHERE u.email=? AND u.ativo=1 LIMIT 2');$stmt->execute([$identity]);
+        }
         $found = $stmt->fetch();
+        if($stmt->fetch())return false;
         if (!$found || !password_verify($password, $found['senha_hash'])) return false;
         $pdo->prepare('UPDATE usuarios SET ultimo_acesso=NOW() WHERE id=?')->execute([(int)$found['id']]);
         $userId=(int)$found['id'];session_regenerate_id(true);
@@ -479,7 +505,8 @@ function login_user(string $email, string $password, bool $remember = false, str
     $isLocalEnvironment = in_array($serverName, ['localhost', '127.0.0.1', '::1'], true)
         || str_ends_with($serverName, '.local')
         || str_ends_with($serverName, '.test');
-    if (!$isLocalEnvironment) return false;
+    // A database outage must not silently grant a demonstration administrator session.
+    if (!$isLocalEnvironment || getenv('DRIVE_LEARN_DEMO') !== '1') return false;
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 4) return false;
     $roles = [

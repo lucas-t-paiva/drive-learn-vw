@@ -1,0 +1,61 @@
+# Testes e homologação
+
+## Validações locais
+
+Execute na raiz da cópia correta. Estes comandos não executam migrations nem precisam do banco publicado:
+
+```powershell
+Get-ChildItem app,views,public -Recurse -Filter *.php | ForEach-Object {
+    & 'C:\xampp\php\php.exe' -l $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Erro PHP em $($_.FullName)" }
+}
+Get-ChildItem public/assets/js -Filter *.js | ForEach-Object {
+    node --check $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Erro JS em $($_.FullName)" }
+}
+& 'C:\xampp\php\php.exe' tests/assistant_catalog_regression.php
+& 'C:\xampp\php\php.exe' tests/core_audit_regression.php
+node tests/modal_layout_regression.cjs
+```
+
+Os dois testes PHP usam fixtures e não abrem a conexão configurada. O teste de layout usa Playwright/Edge headless, uma página sintética e os CSS/JS locais. A referência do pacote Playwright no teste é específica do runtime instalado na máquina original; ajuste o import para uma instalação de desenvolvimento aprovada em outra máquina. Não é uma dependência do servidor PHP.
+
+Layout: modais de acesso, vídeos e benchmark em 1366, 768, 390 e 320 px; verificação de overflow, seleção preservada durante busca e opções dentro do viewport. Capturas são geradas em `storage/test-artifacts/` e não devem ser publicadas. Fixtures não substituem testar formulários completos com dados reais autorizados.
+
+Na revisão de 27/11/2026 passaram a checagem de sintaxe de 55 arquivos PHP e 10 JavaScript, os testes PHP e os 12 cenários de layout. Isso não comprova funcionamento de SMTP, API paga, banco remoto ou todos os navegadores.
+
+## Matriz de homologação
+
+Use contas de teste separadas: Master, gestor cliente, colaborador cliente, colaborador VWCO, coordenação e perfil sem a permissão sob teste.
+
+| Área | Cenários mínimos |
+| --- | --- |
+| Login | E-mail/telefone/chapa, máscara/55, senha incorreta, conta inativa, ambiguidade, banco indisponível |
+| Sessão | Lembrar, logout, expiração durante modal, troca de empresa, retirada de permissão |
+| Recuperação | Código válido, expirado, reutilizado, cinco tentativas, SMTP indisponível |
+| Solicitação | Dados válidos/inválidos, duplicada, consentimento, espera por sessão, aviso ao Master |
+| Aprovação | Individual/lote, perfil incompatível, empresa/setor inativo, chapa/e-mail duplicado, rollback do lote |
+| Usuários | Foto, senha, telefone/chapa duplicados, edição própria sem mudar permissões |
+| Produtos | Marca → família → modelo, ativos/inativos, nomes duplicados, dependências ao excluir |
+| XLSX | Exportar/reimportar, ID existente, nome duplicado, aba inválida, sem permissão e referências ausentes |
+| Leitor PDF | Texto selecionável, PDF escaneado, formato/tamanho inválido, aplicação e revisão dos campos |
+| Biblioteca | Marca autorizada, compatibilidade com frota, progresso, conclusão e avaliação |
+| Catálogo | Todos os filtros, reset, comparação 2–5, preço sem fonte, predefinição pessoal e exclusão |
+| Benchmark | Criar/editar campos, origem e data, múltiplas evidências, impressão com todas as fotos, prévia HTML |
+| Assistente | Consulta de catálogo versus frota, 6x4/6x4T, potência sem unidade, marca sem correspondência, cache isolado |
+| Chat de relato | Origem sistema/veículo, seletores dependentes, confirmar/cancelar, anexos e retomada |
+| Service Desk | Rascunho, protocolo, categoria/prioridade/setor, primeira interação, SLA, transferências, solução e satisfação |
+| Anexos | Link direto bloqueado, rota sem login, chamado de outra pessoa, arquivo inexistente, download autorizado |
+| Relatórios | Escopo cliente/empresa, datas, CSV e texto que começa com fórmula |
+| Interface | Modal alto/baixo, multiseleção, teclado, textos longos, zoom, celular e dropdown perto do rodapé |
+| Tabelas | Mais de uma página, filtro parcial, rede lenta, timeout, botões após hidratação e limpar filtros |
+
+## Banco e arquivos de teste
+
+Use cópia sanitizada e credenciais com menor privilégio. Não envie e-mails a clientes reais nem habilite API paga para testes sem autorização. Antes de testar exclusão, backup e identificação inequívoca do ambiente são obrigatórios.
+
+Não simule sucesso alterando permissões diretamente no banco ou desabilitando foreign keys. Investigue a causa e registre o caso de regressão.
+
+## Critério de entrega
+
+Registre versão do código, migrations necessárias, testes executados e não executados, caminhos de arquivos e plano de reversão. Revise o diff. Lint isolado não autoriza a afirmação “todos os bugs corrigidos”. A aprovação final pertence à homologação do responsável pelo sistema.

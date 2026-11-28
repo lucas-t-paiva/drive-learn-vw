@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../app/bootstrap.php';
+header('X-Drive-Learn-App: 1');
 require_once __DIR__ . '/../app/password_reset_module.php';
 
 $route = trim((string)($_GET['route'] ?? ''), '/');

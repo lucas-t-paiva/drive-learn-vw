@@ -11,6 +11,12 @@ $specLabels=[
     'entre_eixos'=>'Entre-eixos','carregamento'=>'Carregamento','mercado'=>'Mercado',
     'tipo_carroceria'=>'Tipo de carroceria','imagem_escopo'=>'Escopo da imagem',
     'auditoria_status'=>'Situação da conferência',
+    'grupo_fabricante'=>'Grupo fabricante','modelo_cabine'=>'Modelo de cabine',
+    'cilindrada'=>'Cilindrada','potencia_nominal'=>'Potência nominal em kW',
+    'pbt_legal'=>'PBT legal','pbt_tecnico'=>'PBT técnico','cmt'=>'CMT',
+    'tanque_combustivel'=>'Tanque de combustível','capacidade_cacamba'=>'Capacidade da caçamba',
+    'largura'=>'Largura','altura'=>'Altura','peso_ordem_marcha'=>'Peso em ordem de marcha',
+    'observacao_fonte'=>'Observação da fonte',
 ];
 $modelPayload=static function(array $model) use($specLabels):array {
     $specs=json_decode((string)($model['especificacoes']??''),true);
@@ -22,6 +28,7 @@ $modelPayload=static function(array $model) use($specLabels):array {
     $typeLabels=['caminhao'=>'Caminhão','onibus'=>'Ônibus','van'=>'Van'];
     $extra['Tipo de veículo']=$typeLabels[$vehicleType]??ucfirst($vehicleType);
     $document=$model['ficha_arquivo']?url($model['ficha_arquivo']):(string)($model['ficha_url']??'');
+    $documentFormat=(!$model['ficha_arquivo']&&$document!==''&&$document===($specs['fonte_oficial']??null)&&($specs['ficha_formato']??'')==='html')?'html':'';
     $priceType=(string)($model['preco_tipo']??'');
     $priceMin=$model['preco_valor_min']!==null?(float)$model['preco_valor_min']:null;
     $priceMax=$model['preco_valor_max']!==null?(float)$model['preco_valor_max']:null;
@@ -38,7 +45,7 @@ $modelPayload=static function(array $model) use($specLabels):array {
         'motor'=>$model['motor'],'potencia'=>$model['potencia'],'torque'=>$model['torque'],
         'transmissao'=>$model['transmissao'],'pbt'=>$model['pbt'],'pbtc'=>$model['pbtc']??'',
         'relacao_reducao'=>$model['relacao_reducao']??'','extras'=>$extra,
-        'documento'=>$document,'fonte'=>$model['ficha_fonte']?:($specs['fonte_oficial']??$model['ficha_url']??''),
+        'documento'=>$document,'documento_formato'=>$documentFormat,'fonte'=>$model['ficha_fonte']?:($specs['fonte_oficial']??$model['ficha_url']??''),
         'preco'=>$priceLabel,'preco_tipo'=>$priceType?:'sob_consulta','preco_fonte'=>$model['preco_fonte']??'',
         'preco_consultado_em'=>$model['preco_consultado_em']??'','preco_ano_modelo'=>$model['preco_ano_modelo']??'',
         'preco_variante'=>$model['preco_variante']??'','preco_observacao'=>$model['preco_observacao']??'',
@@ -79,12 +86,25 @@ $modelPayload=static function(array $model) use($specLabels):array {
 </section>
 
 <section class="technical-vehicle-grid" data-catalog-grid>
-<?php foreach($catalogModels as $model): $payload=$modelPayload($model); $wheelbase=$payload['extras']['Entre-eixos']??'Não informado'; ?>
+<?php foreach($catalogModels as $model):
+    $payload=$modelPayload($model);
+    $wheelbase=$payload['extras']['Entre-eixos']??'Não informado';
+    $photoSource=(!$model['imagem']&&$payload['documento_formato']==='html'&&preg_match('~^https://www\.sinotruk\.com\.br/modelo/(?:sitrak|howo)-[a-z0-9-]+/?$~D',$payload['documento']))?$payload['documento']:'';
+?>
     <article class="technical-vehicle-card" data-catalog-card data-type="<?= e($model['tipo_veiculo']) ?>" data-brand="<?= (int)$model['marca_id'] ?>" data-family="<?= (int)$model['familia_id'] ?>" data-model-id="<?= (int)$model['id'] ?>" data-model="<?= e(json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)) ?>">
         <div class="technical-vehicle-media">
             <span class="vehicle-brand-pill"><?= e($model['marca_nome']) ?></span>
             <label class="compare-toggle"><input type="checkbox" data-catalog-select value="<?= (int)$model['id'] ?>"><span><i class="bi bi-plus-lg"></i><b>Comparar</b></span></label>
-            <?php if($model['imagem']): ?><img src="<?= url($model['imagem']) ?>" alt="<?= e($model['marca_nome'].' '.$model['nome']) ?>" loading="lazy"><?php else: ?><span class="catalog-image-placeholder"><i class="bi <?= $model['tipo_veiculo']==='onibus'?'bi-bus-front':($model['tipo_veiculo']==='van'?'bi-truck-flatbed':'bi-truck-front') ?>"></i></span><?php endif; ?>
+            <?php if($model['imagem']): ?>
+                <img src="<?= url($model['imagem']) ?>" alt="<?= e($model['marca_nome'].' '.$model['nome']) ?>" loading="lazy">
+            <?php elseif($photoSource): ?>
+                <div class="catalog-photo-source">
+                    <span class="catalog-image-placeholder" aria-hidden="true"><i class="bi bi-truck-front"></i></span>
+                    <a class="btn secondary" href="<?= e($photoSource) ?>" target="_blank" rel="noopener" aria-label="<?= e('Ver fotos no fabricante: '.$model['nome'].' (abre em nova aba)') ?>">Ver fotos no fabricante <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+                </div>
+            <?php else: ?>
+                <span class="catalog-image-placeholder" aria-hidden="true"><i class="bi <?= $model['tipo_veiculo']==='onibus'?'bi-bus-front':($model['tipo_veiculo']==='van'?'bi-truck-flatbed':'bi-truck-front') ?>"></i></span>
+            <?php endif; ?>
         </div>
         <div class="technical-vehicle-body">
             <span class="vehicle-family"><?= e($model['familia_nome']) ?></span>

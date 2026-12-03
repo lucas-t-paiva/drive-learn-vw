@@ -8,7 +8,8 @@ const {chromium}=require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntim
  try{
   const header=fs.readFileSync(path.join(__dirname,'../views/layout/header.php'),'utf8');
   const battery='Fornecedor CATL Tipo LFP (Lítio Ferro Fosfato) Tensão nominal 386 V.\nCapacidade da bateria: 77,28 kWh. Referência: configuração do veículo.';
-  const models=[1,2,3,4,5].map(id=>({nome:`Van ${id}`,marca:'Marca',familia:'Furgão',motor:id===1?'M'.repeat(140):'Motor de teste',documento:id===1?'/ficha.pdf':null,extras:{Bateria:id===1?battery:id===2?'12 V':'Não informado'}}));
+  const htmlFicha='https://www.sinotruk.com.br/modelo/sitrak-c7h-480-6x2';
+  const models=[1,2,3,4,5].map(id=>({nome:`Van ${id}`,marca:'Marca',familia:'Furgão',motor:id===1?'M'.repeat(140):'Motor de teste',documento:id===1?'/ficha.pdf':id===2?htmlFicha:null,documento_formato:id===2?'html':'',extras:{Bateria:id===1?battery:id===2?'12 V':'Não informado'}}));
   for(const [width,count] of [[1680,4],[1024,2],[390,5]]){
    const page=await browser.newPage({viewport:{width,height:850}});
    await page.route('https://local.test/**',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
@@ -43,6 +44,9 @@ const {chromium}=require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntim
    await details.getByText('Recolher').click();
    assert.equal(await details.locator('.comparison-value-full').isVisible(),false);
    assert.equal(await table.getByRole('link',{name:'Abrir especificações'}).getAttribute('href'),'/ficha.pdf');
+   const htmlLink=table.getByRole('link',{name:'Ficha técnica (HTML)'});
+   assert.equal(await htmlLink.getAttribute('href'),htmlFicha);
+   assert.equal(await htmlLink.getAttribute('target'),'_blank');
    assert.equal(await page.getByRole('button',{name:'Exportar Excel'}).count(),1);
    assert.equal(await page.getByRole('button',{name:'Visualizar HTML'}).count(),1);
    const bounds=await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth,outer:[...document.body.children].map(node=>[node.className||node.tagName,node.getBoundingClientRect().right,node.scrollWidth])}));

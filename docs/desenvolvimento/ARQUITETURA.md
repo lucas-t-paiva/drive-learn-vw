@@ -1,5 +1,21 @@
 # Arquitetura do sistema
 
+## Tecnologias e responsabilidades
+
+O Drive Learn é uma aplicação web em **PHP, HTML, JavaScript e CSS**, com **MySQL/MariaDB** para persistência. **Python e Codex** apoiam a manutenção do catálogo fora do fluxo normal do site.
+
+| Tecnologia | Onde atua | Responsabilidade no projeto |
+| --- | --- | --- |
+| **PHP** | Servidor, em `public/index.php`, `app/` e `views/` | Recebe as requisições, autentica usuários, valida permissões e formulários, aplica as regras do negócio, conversa com o banco via PDO e renderiza as páginas. O leitor de fichas também usa PHP para reconhecer os campos a partir do texto extraído. |
+| **HTML** | Templates PHP em `views/` | Define a estrutura das páginas: cards, tabelas, campos, botões e modais. É o que o PHP entrega ao navegador. |
+| **JavaScript (JS)** | Navegador, em `public/assets/js/` | Cuida de filtros, interações com modais, comparador e Fale Comigo. Faz requisições ao PHP sem recarregar a página quando necessário. No leitor de fichas, usa PDF.js para extrair o texto do PDF. |
+| **CSS** | Navegador, em `public/assets/css/` | Define aparência, espaçamento, largura de colunas, cores, estados visuais e adaptação a celular e desktop. Não valida permissões nem grava dados. |
+| **MySQL/MariaDB e SQL** | Banco e arquivos em `database/` | O banco armazena os cadastros e vínculos. SQL consulta e altera os dados; as migrations são arquivos versionados para evoluir o banco e aplicar atualizações controladas do catálogo. |
+| **Python** | Ferramentas de manutenção em `scripts/` | Coleta dados de fontes oficiais quando há um script para a marca, baixa PDFs identificados, extrai texto, gera evidências e prepara migrations. Não roda para abrir ou usar o site normalmente. |
+| **Codex** | Auditoria agendada fora da aplicação | Pesquisa fontes oficiais, compara achados com os registros de referência do projeto, confere a versão do veículo e entrega alterações rastreáveis para revisão. Não é o backend da plataforma nem o leitor de fichas. |
+
+Apache encaminha as URLs para o PHP. O GitHub Actions publica o código na hospedagem; o workflow atual não roda a auditoria nem importa migrations. Veja [como o catálogo é auditado e quais bibliotecas Python são usadas](INTEGRACOES.md#catálogo-e-checagem-periódica).
+
 ## Organização e requisições
 
 Aplicação PHP com renderização no servidor, PDO/MySQL e JavaScript sem framework de interface. Não há ORM nem API independente. Os módulos são conjuntos de funções apoiados em `app/bootstrap.php`.

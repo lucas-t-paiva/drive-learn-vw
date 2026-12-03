@@ -49,6 +49,9 @@ Faça um backup antes de importar. No phpMyAdmin, selecione o banco correto e im
 43. `20261127_043_usuarios_identificadores.sql` — telefone/chapa, índices únicos e nome normalizado de modelos; duplicidades antigas exigem revisão.
 44. `20261127_044_catalogo_comparacoes_salvas.sql` — predefinições pessoais do comparador técnico.
 45. `20261127_045_modelos_campos_extras.sql` — definições de campos extras dos modelos; valores ficam no JSON de especificações, sem criação de coluna por atributo. Importe antes de usar a configuração dos campos.
+46. `20261129_046_auditoria_catalogo_oficial.sql` — variantes Volvo, Mercedes-Benz e IVECO confirmadas em fontes públicas; três versões IVECO ficam inativas até confirmação de venda. Sem novos anexos locais ou preços. Veja a [auditoria de 29/11](../audits/20261129_catalogo_fontes_oficiais.md).
+47. `20261202_047_catalogo_sinotruk_sitrak_howo.sql` — cadastra SITRAK e HOWO, com especificações por versão e links de fichas HTML oficiais. Não inclui anexos locais, preços nem concessão de acessos. Veja o [levantamento SINOTRUK e Scania](../audits/20261202_sinotruk_e_fichas_scania.md).
+48. `20261202_048_sinotruk_pbtc_cmt_tabela_tecnica.sql` — após a 047, preenche PBTC e CMT nos oito modelos com divergência quando o campo está em branco. Adota o valor da tabela técnica e mantém a observação com o outro valor.
 
 Cada arquivo registra sua versão em `schema_migrations`, mas o registro não substitui verificar estrutura e dados. Não edite migrations já aplicadas sem avaliar os ambientes existentes. A segurança de reexecução varia por arquivo: revise os comandos e teste numa cópia antes de reaplicar. Veja o [guia de banco](../../docs/desenvolvimento/BANCO_DE_DADOS.md).
 

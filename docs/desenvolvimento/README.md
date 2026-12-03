@@ -4,12 +4,12 @@ Ponto de entrada para quem assumirá a manutenção. Referência: código local 
 
 ## Ordem de leitura
 
-1. [Arquitetura](ARQUITETURA.md).
+1. [Arquitetura e tecnologias da plataforma](ARQUITETURA.md).
 2. [Ambiente e configuração](AMBIENTE_E_CONFIGURACAO.md).
 3. [Módulos e rotas](MODULOS_E_ROTAS.md).
 4. [Banco e migrations](BANCO_DE_DADOS.md).
 5. [Segurança e acesso](SEGURANCA_E_ACESSO.md).
-6. [Integrações](INTEGRACOES.md).
+6. [Integrações](INTEGRACOES.md), incluindo [auditoria do Codex, scripts Python e bibliotecas](INTEGRACOES.md#catálogo-e-checagem-periódica).
 7. [Publicação e operação](PUBLICACAO_E_OPERACAO.md).
 8. [Testes e homologação](TESTES_E_HOMOLOGACAO.md).
 9. [Convenções de manutenção](CONVENCOES_E_MANUTENCAO.md).

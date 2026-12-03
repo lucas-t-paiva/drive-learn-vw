@@ -30,11 +30,18 @@
  const setSelected=(id,checked)=>{const card=cards.find(item=>item.dataset.modelId===String(id)),input=card?.querySelector('[data-catalog-select]');if(checked&&selected.size>=5&&!selected.has(String(id))){if(input)input.checked=false;toast('Selecione no máximo 5 modelos por comparação.');return}checked?selected.add(String(id)):selected.delete(String(id));if(input)input.checked=checked;card?.classList.toggle('selected',checked);refreshComparison()};
  cards.forEach(card=>card.querySelector('[data-catalog-select]')?.addEventListener('change',event=>setSelected(card.dataset.modelId,event.target.checked)));
  const specRows=data=>[['Marca',data.marca],['Família',data.familia],['Preço',data.preco],['Referência do preço',data.preco_variante],['Ano-modelo do preço',data.preco_ano_modelo],['Motor',data.motor],['Potência',data.potencia],['Torque',data.torque],['Transmissão',data.transmissao],['PBT',data.pbt],['PBTC',data.pbtc],['Relação de redução',data.relacao_reducao],['Treinamentos publicados',String(data.videos??0)]];
+ const setDocumentLink=(link,data,pdfLabel)=>{
+   const html=data.documento_formato==='html',icon=document.createElement('i');
+   icon.className=html?'bi bi-box-arrow-up-right':'bi bi-file-earmark-pdf';
+   icon.setAttribute('aria-hidden','true');
+   link.href=data.documento;
+   link.replaceChildren(icon,html?' Ficha técnica (HTML)':` ${pdfLabel}`);
+ };
  const showSpecifications=data=>{
    const modal=document.querySelector('#catalog-spec-modal'),image=modal.querySelector('[data-catalog-spec-image]');image.innerHTML='';if(data.imagem){const vehicleImage=document.createElement('img');vehicleImage.src=data.imagem;vehicleImage.alt='';image.append(vehicleImage)}else image.innerHTML='<i class="bi bi-truck-front"></i>';modal.querySelector('[data-catalog-spec-brand]').textContent=`${data.marca} · ${data.familia}`;modal.querySelector('[data-catalog-spec-title]').textContent=data.nome;modal.querySelector('[data-catalog-spec-description]').textContent=data.descricao||'Especificações cadastradas para este modelo.';
    const grid=modal.querySelector('[data-catalog-spec-grid]');grid.innerHTML='';specRows(data).forEach(([label,value])=>{const item=document.createElement('span');item.className='catalog-spec-item';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=value||'Não informado';item.append(small,strong);grid.append(item)});
    const extras=modal.querySelector('[data-catalog-spec-extras]'),extraGrid=extras.querySelector('div');extraGrid.innerHTML='';Object.entries(data.extras||{}).forEach(([label,value])=>{const item=document.createElement('span'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;item.append(small,strong);extraGrid.append(item)});extras.hidden=!extraGrid.children.length;
-   const source=modal.querySelector('[data-catalog-source]'),documentLink=modal.querySelector('[data-catalog-document]');source.hidden=!(data.preco_fonte||data.fonte);if(data.preco_fonte||data.fonte)source.href=data.preco_fonte||data.fonte;documentLink.hidden=!data.documento;if(data.documento)documentLink.href=data.documento;open('#catalog-spec-modal');
+   const source=modal.querySelector('[data-catalog-source]'),documentLink=modal.querySelector('[data-catalog-document]');source.hidden=!(data.preco_fonte||data.fonte);if(data.preco_fonte||data.fonte)source.href=data.preco_fonte||data.fonte;documentLink.hidden=!data.documento;if(data.documento)setDocumentLink(documentLink,data,'Abrir ficha técnica');open('#catalog-spec-modal');
  };
  cards.forEach(card=>card.querySelector('[data-catalog-spec]')?.addEventListener('click',()=>showSpecifications(models.get(card.dataset.modelId))));
  const comparisonRows=[['Marca','marca'],['Família','familia'],['Tipo de veículo','Tipo de veículo'],['Preço oficial','preco'],['Referência do preço','preco_variante'],['Motor','motor'],['Potência','potencia'],['Torque','torque'],['Transmissão','transmissao'],['PBT','pbt'],['PBTC','pbtc'],['Relação de redução','relacao_reducao'],['Entre-eixos','Entre-eixos'],['Energia','Energia'],['Configuração / tração','Configuração'],['Tipo de carroceria','Tipo de carroceria'],['Norma de emissões','Norma de emissões'],['Bateria','Bateria'],['Autonomia','Autonomia'],['Carregamento','Carregamento'],['Capacidade de passageiros','Capacidade de passageiros'],['Comprimento','Comprimento'],['Mercado / aplicação','Mercado']];
@@ -81,7 +88,7 @@
    documentTitle.scope='row';documentTitle.textContent='Ficha técnica';documentRow.append(documentTitle);
    chosen.forEach(data=>{
      const td=document.createElement('td');
-     if(data.documento){const link=document.createElement('a');link.className='comparison-document';link.href=data.documento;link.target='_blank';link.rel='noopener';link.innerHTML='<i class="bi bi-file-earmark-pdf"></i> Abrir especificações';td.append(link)}
+     if(data.documento){const link=document.createElement('a');link.className='comparison-document';link.target='_blank';link.rel='noopener';setDocumentLink(link,data,'Abrir especificações');td.append(link)}
      else td.textContent='Não disponível';
      documentRow.append(td);
    });

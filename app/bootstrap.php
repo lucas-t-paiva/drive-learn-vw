@@ -61,10 +61,46 @@ function redirect(string $path): never {
 }
 function csrf_token(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(24)); }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">'; }
+function php_ini_size_bytes(string $value): int {
+    if (function_exists('ini_parse_quantity')) return max(0, ini_parse_quantity($value));
+    if (!preg_match('/^([0-9]+)\s*([KMG]?)$/iD', trim($value), $parts)) return 0;
+    $multiplier = match (strtoupper($parts[2])) { 'K'=>1024, 'M'=>1048576, 'G'=>1073741824, default=>1 };
+    $amount = (int)$parts[1];
+    return $amount <= intdiv(PHP_INT_MAX, $multiplier) ? $amount * $multiplier : PHP_INT_MAX;
+}
+function upload_size_label(int $bytes): string {
+    if ($bytes < 1024) return $bytes . ' bytes';
+    $scale = $bytes >= 1048576 ? 1048576 : 1024;
+    $value = $bytes / $scale;
+    return number_format($value, floor($value) === $value ? 0 : 2, ',', '.') . ($scale === 1048576 ? ' MB' : ' KB');
+}
 function verify_csrf(): void {
-    if (!hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+    $modal = ($_SERVER['HTTP_X_MODAL_REQUEST'] ?? '') === '1';
+    // Ao exceder post_max_size, o PHP descarta até o campo CSRF.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && !$_POST && !$_FILES) {
+        $limit = php_ini_size_bytes((string)ini_get('post_max_size'));
+        $length = filter_var($_SERVER['CONTENT_LENGTH'] ?? null, FILTER_VALIDATE_INT);
+        if ($limit > 0 && $length > $limit) {
+            $message = 'O envio inteiro ultrapassa o limite do servidor (' . upload_size_label($limit) . '). Reduza os arquivos e tente novamente.';
+            http_response_code(413);
+            if ($modal) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok'=>false,'code'=>'post_too_large','message'=>$message], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            header('Content-Type: text/plain; charset=utf-8');
+            exit($message);
+        }
+    }
+    $expected = $_SESSION['csrf'] ?? null;
+    $submitted = $_POST['csrf'] ?? null;
+    if (!is_string($expected) || $expected === '' || !is_string($submitted) || !hash_equals($expected, $submitted)) {
         http_response_code(419);
-        if(($_SERVER['HTTP_X_MODAL_REQUEST']??'')==='1'){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>'O token de segurança está desatualizado.']);exit;}
+        if ($modal) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok'=>false,'code'=>'csrf_invalid','message'=>'Não foi possível validar a sessão. Entre novamente em outra aba e tente salvar; os dados do formulário foram preservados.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         exit('Sessão expirada. Atualize a página e tente novamente.');
     }
 }
@@ -211,17 +247,18 @@ function remove_model_document_if_unused(?string $relativePath): void
     remove_model_document($relativePath);
 }
 
+const VIDEO_UPLOAD_MAX_BYTES = 536870912;
 function save_video_file(array $file, ?string $current = null): ?string
 {
     $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
     if ($error === UPLOAD_ERR_NO_FILE) return $current;
     if ($error !== UPLOAD_ERR_OK) {
         $message = $error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE
-            ? 'O vídeo ultrapassa o limite permitido pelo servidor (' . ini_get('upload_max_filesize') . ').'
+            ? 'O vídeo ultrapassa o limite permitido por arquivo (' . upload_size_label(video_upload_file_limit()) . ').'
             : 'O envio do vídeo não foi concluído. Tente novamente.';
         throw new RuntimeException($message);
     }
-    if ((int)($file['size'] ?? 0) > 536870912) throw new RuntimeException('O vídeo deve ter no máximo 512 MB.');
+    if ((int)($file['size'] ?? 0) > VIDEO_UPLOAD_MAX_BYTES) throw new RuntimeException('O vídeo deve ter no máximo ' . upload_size_label(VIDEO_UPLOAD_MAX_BYTES) . '.');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
     $extensions = ['video/mp4'=>'mp4','video/webm'=>'webm','video/quicktime'=>'mov','video/x-m4v'=>'m4v'];
     if (!isset($extensions[$mime])) throw new RuntimeException('Formato de vídeo inválido. Envie MP4, WEBM, MOV ou M4V.');
@@ -231,6 +268,10 @@ function save_video_file(array $file, ?string $current = null): ?string
     $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
     if (!move_uploaded_file($file['tmp_name'], $absoluteDir . '/' . $filename)) throw new RuntimeException('Não foi possível salvar o vídeo enviado.');
     return $relativeDir . '/' . $filename;
+}
+function video_upload_file_limit(): int {
+    $limit = php_ini_size_bytes((string)ini_get('upload_max_filesize'));
+    return $limit > 0 ? min($limit, VIDEO_UPLOAD_MAX_BYTES) : VIDEO_UPLOAD_MAX_BYTES;
 }
 
 function remove_video_file(?string $relativePath): void

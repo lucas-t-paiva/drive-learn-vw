@@ -40,3 +40,7 @@ Nomes de modelos nos exemplos são configurações do projeto, não garantia de 
 ## Escrita e uploads
 
 PHP precisa escrever em `storage/sessions/` e nas pastas usadas pelos uploads. Não use permissões globais como solução permanente. Alinhe limites dos formulários, `upload_max_filesize`, `post_max_size` e timeouts. Diretivas `php_value` podem ser incompatíveis com PHP-FPM; configure pelo painel autorizado quando necessário.
+
+No cadastro de vídeos, `upload_max_filesize` limita cada arquivo e `post_max_size` limita o envio completo, incluindo capa, transcrição e demais campos. O formulário mostra os valores efetivos reportados pelo PHP; a aplicação limita o arquivo de vídeo a 512 MB mesmo se a hospedagem permitir mais. Deixe margem no limite total e verifique também se o servidor web aplica um limite menor.
+
+Uma resposta **413** indica limite de tamanho, não necessariamente problema de sessão. Quando o envio excede `post_max_size`, o PHP descarta os campos e a aplicação sinaliza isso antes de validar o CSRF. **419** indica que a sessão não pôde ser validada. Na HostGator, confira os valores do domínio conforme o [guia oficial de configurações PHP](https://suporte.hostgator.com.br/hc/pt-br/articles/30818470707219-Como-funcionam-as-configura%C3%A7%C3%B5es-do-PHP); não desative o CSRF nem o WAF para corrigir uploads.

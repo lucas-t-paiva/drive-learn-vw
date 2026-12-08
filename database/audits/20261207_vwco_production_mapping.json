@@ -1,0 +1,373 @@
+[
+  {
+    "source_id": "267",
+    "source_name": "Novo e-Delivery 12",
+    "slug": null,
+    "existing_id": null,
+    "family": "e-Delivery"
+  },
+  {
+    "source_id": "275",
+    "source_name": "Novo e-Delivery 17",
+    "slug": null,
+    "existing_id": null,
+    "family": "e-Delivery"
+  },
+  {
+    "source_id": "197",
+    "source_name": "Delivery Express",
+    "slug": "delivery-express",
+    "existing_id": 1,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "198",
+    "source_name": "Delivery 6.170",
+    "slug": "delivery-6-170",
+    "existing_id": 6,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "199",
+    "source_name": "Delivery 9.180",
+    "slug": "delivery-9-180",
+    "existing_id": 7,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "200",
+    "source_name": "Delivery 11.180",
+    "slug": "delivery-11-180",
+    "existing_id": 2,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "201",
+    "source_name": "Delivery 11.180 4x4",
+    "slug": "delivery-11-180-4x4",
+    "existing_id": 8,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "202",
+    "source_name": "Delivery 14.180",
+    "slug": "delivery-14-180",
+    "existing_id": 9,
+    "family": "Delivery"
+  },
+  {
+    "source_id": "203",
+    "source_name": "Constellation 14.210 4x2",
+    "slug": "constellation-14-210-4x2",
+    "existing_id": 12,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "204",
+    "source_name": "Constellation 17.210 4x2",
+    "slug": "constellation-17-210-4x2",
+    "existing_id": 3,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "205",
+    "source_name": "Constellation 18.210 4x2",
+    "slug": "constellation-18-210-4x2",
+    "existing_id": 13,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "206",
+    "source_name": "Constellation 18.260 4x2",
+    "slug": "constellation-18-260-4x2",
+    "existing_id": 14,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "207",
+    "source_name": "Constellation 18.320 4x2",
+    "slug": "constellation-18-320-4x2",
+    "existing_id": 15,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "208",
+    "source_name": "Constellation 26.260 6x2",
+    "slug": "constellation-26-260-6x2",
+    "existing_id": 16,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "209",
+    "source_name": "Constellation 26.320 6x2",
+    "slug": "constellation-26-320-6x2",
+    "existing_id": 17,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "210",
+    "source_name": "Constellation 30.320 8x2",
+    "slug": "constellation-30-320-8x2",
+    "existing_id": 18,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "211",
+    "source_name": "Constellation 27.260 6x4",
+    "slug": "constellation-27-260-6x4",
+    "existing_id": 19,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "257",
+    "source_name": "Constellation 27.320 6x4",
+    "slug": "novo-constellation-27-320-6x4",
+    "existing_id": 20,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "212",
+    "source_name": "Constellation 31.320 6x4",
+    "slug": "constellation-31-320-6x4",
+    "existing_id": 21,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "215",
+    "source_name": "Constellation 32.380 6x4",
+    "slug": "constellation-32-380-6x4",
+    "existing_id": 22,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "253",
+    "source_name": "Constellation 33.260 8x4",
+    "slug": "constellation-33-260-8x4",
+    "existing_id": 23,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "258",
+    "source_name": "Constellation 36.320 8x4",
+    "slug": "constellation-36-320-constructor",
+    "existing_id": 186,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "216",
+    "source_name": "Constellation 19.380 4x2",
+    "slug": "constellation-19-380-4x2",
+    "existing_id": 25,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "217",
+    "source_name": "Constellation 25.380 6x2",
+    "slug": "constellation-25-380-6x2",
+    "existing_id": 27,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "271",
+    "source_name": "Novo Constellation 20.500 4x2",
+    "slug": null,
+    "existing_id": null,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "272",
+    "source_name": "Novo Constellation 25.500 6x2",
+    "slug": null,
+    "existing_id": null,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "273",
+    "source_name": "Novo Constellation 33.500 6x4",
+    "slug": null,
+    "existing_id": null,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "274",
+    "source_name": "Novo Constellation 33.540 6x4",
+    "slug": null,
+    "existing_id": null,
+    "family": "Constellation"
+  },
+  {
+    "source_id": "268",
+    "source_name": "Novo Meteor 28.500 Ultra",
+    "slug": "meteor-ultra-28-500-6x2",
+    "existing_id": 298,
+    "family": "Meteor"
+  },
+  {
+    "source_id": "269",
+    "source_name": "Novo Meteor 28.540 Ultra",
+    "slug": "meteor-ultra-28-540-6x2",
+    "existing_id": 299,
+    "family": "Meteor"
+  },
+  {
+    "source_id": "270",
+    "source_name": "Novo Meteor 29.540 Ultra",
+    "slug": "meteor-ultra-29-540-6x4",
+    "existing_id": 300,
+    "family": "Meteor"
+  },
+  {
+    "source_id": "236",
+    "source_name": "Volksbus 8.180 E (ORE 1)",
+    "slug": "volksbus-8-180-e-ore-1",
+    "existing_id": 44,
+    "family": "Escolar"
+  },
+  {
+    "source_id": "187",
+    "source_name": "Volksbus 11.180 E (ORE 2)",
+    "slug": null,
+    "existing_id": null,
+    "family": "Escolar"
+  },
+  {
+    "source_id": "234",
+    "source_name": "Volksbus 15.210 E (ORE 3)",
+    "slug": "volksbus-15-210-e-ore-3",
+    "existing_id": 46,
+    "family": "Escolar"
+  },
+  {
+    "source_id": "235",
+    "source_name": "Volksbus 8.180 (ONUREA)",
+    "slug": "volksbus-8-180-onurea",
+    "existing_id": 47,
+    "family": "Escolar"
+  },
+  {
+    "source_id": "241",
+    "source_name": "Volksbus 11.180 R",
+    "slug": "volksbus-11-180-r",
+    "existing_id": 45,
+    "family": "Escolar"
+  },
+  {
+    "source_id": "239",
+    "source_name": "Volksbus 15.210 R",
+    "slug": null,
+    "existing_id": null,
+    "family": "Rural"
+  },
+  {
+    "source_id": "259",
+    "source_name": "e-Volksbus 22L",
+    "slug": "e-volksbus-22l",
+    "existing_id": 30,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "221",
+    "source_name": "Volksbus 9.180 / S",
+    "slug": "urbano-volksbus-9-180-s",
+    "existing_id": 31,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "223",
+    "source_name": "Volksbus 11.180 / S",
+    "slug": "urbano-volksbus-11-180-s",
+    "existing_id": 32,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "224",
+    "source_name": "Volksbus 15.210 / S",
+    "slug": "urbano-volksbus-15-210-s",
+    "existing_id": 33,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "228",
+    "source_name": "Volksbus 17.230 / S",
+    "slug": "urbano-volksbus-17-230-s",
+    "existing_id": 34,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "226",
+    "source_name": "Volksbus 17.260 / S",
+    "slug": "urbano-volksbus-17-260-s",
+    "existing_id": 35,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "227",
+    "source_name": "Volksbus 18.320 SL",
+    "slug": "volksbus-18-320-sl",
+    "existing_id": 36,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "252",
+    "source_name": "Volksbus 22.260",
+    "slug": "volksbus-22-260",
+    "existing_id": 37,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "261",
+    "source_name": "e-Volksbus 22H",
+    "slug": "e-volksbus-22h",
+    "existing_id": 321,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "229",
+    "source_name": "Volksbus 9.180 / S",
+    "slug": "volksbus-9-180-s",
+    "existing_id": 38,
+    "family": "Rodoviário"
+  },
+  {
+    "source_id": "230",
+    "source_name": "Volksbus 11.180 / S",
+    "slug": "volksbus-11-180-s",
+    "existing_id": 39,
+    "family": "Urbano"
+  },
+  {
+    "source_id": "232",
+    "source_name": "Volksbus 15.210 / S",
+    "slug": "volksbus-15-210-s",
+    "existing_id": 40,
+    "family": "Rodoviário"
+  },
+  {
+    "source_id": "231",
+    "source_name": "Volksbus 17.230 / S",
+    "slug": "volksbus-17-230-s",
+    "existing_id": 41,
+    "family": "Rodoviário"
+  },
+  {
+    "source_id": "225",
+    "source_name": "Volksbus 17.260 / S",
+    "slug": "volksbus-17-260-s",
+    "existing_id": 42,
+    "family": "Rodoviário"
+  },
+  {
+    "source_id": "222",
+    "source_name": "Volksbus 18.320 SH",
+    "slug": "volksbus-18-320-sh",
+    "existing_id": 43,
+    "family": "Rodoviário"
+  },
+  {
+    "source_id": "262",
+    "source_name": "e-Volksbus 18H",
+    "slug": "e-volksbus-18h",
+    "existing_id": 320,
+    "family": "Urbano"
+  }
+]

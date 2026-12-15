@@ -53,6 +53,7 @@ Faça um backup antes de importar. No phpMyAdmin, selecione o banco correto e im
 47. `20261202_047_catalogo_sinotruk_sitrak_howo.sql` — cadastra SITRAK e HOWO, com especificações por versão e links de fichas HTML oficiais. Não inclui anexos locais, preços nem concessão de acessos. Veja o [levantamento SINOTRUK e Scania](../audits/20261202_sinotruk_e_fichas_scania.md).
 48. `20261202_048_sinotruk_pbtc_cmt_tabela_tecnica.sql` — após a 047, preenche PBTC e CMT nos oito modelos com divergência quando o campo está em branco. Adota o valor da tabela técnica e mantém a observação com o outro valor.
 49. `20261207_049_vwco_catalogo_fichas.sql` — revisão das oito linhas VWCO com PDFs atuais; complementa campos vazios e preserva dados existentes. Publique também os PDFs referenciados. Veja a [auditoria VWCO](../audits/20261207_vwco_catalogo.md).
+50. `20261214_050_referencias_fipe.sql` — histórico de referências FIPE por ano-modelo/mês, valores usado e zero km, revisão Master e importação CSV sem fornecedor. Não contém preços reais ou fictícios. Veja [operação FIPE](../../docs/desenvolvimento/PRECOS_FIPE.md).
 
 Cada arquivo registra sua versão em `schema_migrations`, mas o registro não substitui verificar estrutura e dados. Não edite migrations já aplicadas sem avaliar os ambientes existentes. A segurança de reexecução varia por arquivo: revise os comandos e teste numa cópia antes de reaplicar. Veja o [guia de banco](../../docs/desenvolvimento/BANCO_DE_DADOS.md).
 

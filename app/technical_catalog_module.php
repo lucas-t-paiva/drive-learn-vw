@@ -1,8 +1,10 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/catalog_fipe_module.php';
 
 function handle_catalog_saved_comparisons(string $route,string $method): void
 {
+    handle_catalog_fipe($route,$method);
     if($route!=='catalogo-comparacoes')return;
     header('Content-Type: application/json; charset=utf-8');
     try{
@@ -45,19 +47,23 @@ function load_technical_catalog_page(): array
         ? " LEFT JOIN modelo_precos mp ON mp.id=(SELECT mp2.id FROM modelo_precos mp2 WHERE mp2.modelo_id=m.id AND mp2.ativo=1 ORDER BY mp2.consultado_em DESC,mp2.id DESC LIMIT 1)"
         : '';
 
+    $fipeReady=catalog_fipe_ready($pdo);
+    $fipeSelect=$fipeReady?',mf.valor_usado fipe_usado,mf.valor_zero_km fipe_zero,mf.ano_modelo fipe_ano,mf.referencia_mes fipe_referencia,mf.consultado_em fipe_consulta,mf.codigo_fipe fipe_codigo,mf.fonte_url fipe_fonte,mf.descricao_fipe fipe_descricao,mf.combustivel fipe_combustivel':',NULL fipe_usado,NULL fipe_zero,NULL fipe_ano,NULL fipe_referencia,NULL fipe_consulta,NULL fipe_codigo,NULL fipe_fonte,NULL fipe_descricao,NULL fipe_combustivel';
+    $fipeJoin=$fipeReady?" LEFT JOIN modelo_fipe_consultas mf ON mf.id=(SELECT f2.id FROM modelo_fipe_consultas f2 WHERE f2.modelo_id=m.id ORDER BY f2.referencia_mes DESC,f2.ano_modelo DESC,f2.consultado_em DESC,f2.id DESC LIMIT 1) AND mf.status='consultado'":'';
     $models = $pdo->query(
         "SELECT m.id,m.familia_id,m.nome,m.slug,m.descricao,m.imagem,m.motor,m.potencia,m.torque,
                 m.transmissao,m.pbt,m.pbtc,m.relacao_reducao,m.especificacoes,
                 f.nome familia_nome,f.marca_id,f.tipo_veiculo,
                 ma.nome marca_nome,ma.logo marca_logo,
                 md.arquivo ficha_arquivo,md.url_origem ficha_url,md.fonte_pagina ficha_fonte
-                {$priceSelect},
+                {$priceSelect} {$fipeSelect},
                 (SELECT COUNT(*) FROM video_modelos vm JOIN videos v ON v.id=vm.video_id WHERE vm.modelo_id=m.id AND v.status='publicado') videos_publicados
            FROM modelos m
            JOIN familias f ON f.id=m.familia_id AND f.ativo=1
            JOIN marcas ma ON ma.id=f.marca_id AND ma.ativo=1
       LEFT JOIN modelo_documentos md ON md.modelo_id=m.id AND md.tipo='ficha_tecnica' AND md.ativo=1
           {$priceJoin}
+          {$fipeJoin}
           WHERE m.ativo=1
        ORDER BY ma.nome,f.nome,m.nome"
     )->fetchAll();

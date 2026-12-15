@@ -3,6 +3,7 @@ $catalogBrands=$technicalCatalog['brands']??[];
 $catalogFamilies=$technicalCatalog['families']??[];
 $catalogModels=$technicalCatalog['models']??[];
 $catalogTotals=$technicalCatalog['totals']??[];
+require_once __DIR__.'/../../app/catalog_fipe_module.php';
 ?> <input type="hidden" data-catalog-export-endpoint value="<?= url('catalogo-exportar') ?>"> <?php
 $specLabels=[
     'tipo_veiculo'=>'Tipo de veículo','energia'=>'Energia','configuracao'=>'Configuração',
@@ -24,6 +25,14 @@ $modelPayload=static function(array $model) use($specLabels):array {
     $extra=[];
     foreach($specLabels as $key=>$label){$value=$specs[$key]??null;if($value!==null&&$value!=='')$extra[$label]=(string)$value;}
     foreach(model_extra_fields() as $def){$value=$specs[$def['chave']]??'';if($value!=='')$extra[$def['rotulo'].($def['unidade']?' ('.$def['unidade'].')':'')]=(string)$value;}
+    if(!empty($model['fipe_codigo'])){
+        $money=static fn($v)=>$v===null?'Não disponível na consulta':'R$ '.number_format((float)$v,2,',','.');
+        $extra['FIPE usado (ano-modelo '.$model['fipe_ano'].')']=$money($model['fipe_usado']);
+        $extra['FIPE zero km']=$money($model['fipe_zero']);
+        $extra['Referência FIPE']=substr((string)$model['fipe_referencia'],0,7);
+        $extra['Data de consulta FIPE']=$model['fipe_consulta'];
+        $extra['Código FIPE']=$model['fipe_codigo'];$extra['Versão FIPE']=$model['fipe_descricao'];$extra['Combustível FIPE']=$model['fipe_combustivel'];
+    }
     $vehicleType=(string)($model['tipo_veiculo']??'caminhao');
     $typeLabels=['caminhao'=>'Caminhão','onibus'=>'Ônibus','van'=>'Van'];
     $extra['Tipo de veículo']=$typeLabels[$vehicleType]??ucfirst($vehicleType);
@@ -55,6 +64,7 @@ $modelPayload=static function(array $model) use($specLabels):array {
 ?>
 <section class="page-heading split catalog-heading"><div><span class="eyebrow blue">Inteligência de produto</span><h1>Catálogo técnico de veículos</h1><p>Consulte todas as marcas, famílias e modelos disponíveis e compare as principais especificações lado a lado.</p></div><button class="btn primary" type="button" data-catalog-open-comparison disabled><i class="bi bi-columns-gap"></i> Comparar <span data-catalog-compare-count>0</span></button></section>
 
+<?php require __DIR__.'/catalog_fipe_admin.php'; ?>
 <section class="catalog-summary" aria-label="Resumo do catálogo">
     <article><span><i class="bi bi-tags"></i></span><div><strong><?= (int)($catalogTotals['brands']??0) ?></strong><small>marcas disponíveis</small></div></article>
     <article><span><i class="bi bi-collection"></i></span><div><strong><?= (int)($catalogTotals['families']??0) ?></strong><small>famílias cadastradas</small></div></article>
@@ -110,7 +120,13 @@ $modelPayload=static function(array $model) use($specLabels):array {
             <span class="vehicle-family"><?= e($model['familia_nome']) ?></span>
             <h2><?= e($model['nome']) ?></h2>
             <p><?= e($model['descricao']?:'Modelo disponível no catálogo técnico.') ?></p>
-            <div class="vehicle-price <?= $payload['preco_tipo']==='sob_consulta'?'is-quote':'' ?>"><span><?= $payload['preco_tipo']==='sob_consulta'?'Preço':'Preço oficial' ?></span><strong><?= e($payload['preco']) ?></strong><small><?= $payload['preco_consultado_em']?'Consultado em '.date('d/m/Y',strtotime($payload['preco_consultado_em'])):'Consulte o fabricante ou concessionária' ?></small></div>
+            <div class="vehicle-price vehicle-fipe">
+                <span>Referência FIPE — Brasil</span>
+                <div class="fipe-values"><div><small>Usado<?= !empty($model['fipe_ano'])?' · ano-modelo '.(int)$model['fipe_ano']:'' ?></small><strong><?= isset($model['fipe_usado'])?'R$ '.number_format((float)$model['fipe_usado'],2,',','.'):'Não consultado / indisponível' ?></strong></div><div><small>Zero km</small><strong><?= isset($model['fipe_zero'])?'R$ '.number_format((float)$model['fipe_zero'],2,',','.'):'Não consultado / indisponível' ?></strong></div></div>
+                <?php if(!empty($model['fipe_codigo'])): ?><small>Código <?= e($model['fipe_codigo']) ?> · referência <?= date('m/Y',strtotime($model['fipe_referencia'])) ?><?= substr($model['fipe_referencia'],0,7)<date('Y-m')?' (referência anterior)':'' ?></small><small>Consulta em <?= date('d/m/Y',strtotime($model['fipe_consulta'])) ?> · <?= e($model['fipe_combustivel']) ?></small><a href="<?= e($model['fipe_fonte']) ?>" target="_blank" rel="noopener">Fonte FIPE</a><?php endif; ?>
+                <small>Parâmetro de mercado, não oferta de compra.</small>
+                <small class="fipe-official-price">Fabricante: <?= e($payload['preco']) ?><?= $payload['preco_consultado_em']?' · consulta '.date('d/m/Y',strtotime($payload['preco_consultado_em'])):'' ?><?php if($payload['preco_fonte']): ?> · <a href="<?= e($payload['preco_fonte']) ?>" target="_blank" rel="noopener">Fonte</a><?php endif; ?></small>
+            </div>
             <dl class="vehicle-spec-preview">
                 <div><dt>Motor</dt><dd><?= e($model['motor']?:'Não informado') ?></dd></div>
                 <div><dt>Potência</dt><dd><?= e($model['potencia']?:'Não informada') ?></dd></div>
@@ -135,4 +151,4 @@ $modelPayload=static function(array $model) use($specLabels):array {
     <div class="modal-actions catalog-spec-actions"><a class="btn secondary" data-catalog-source target="_blank" rel="noopener" hidden><i class="bi bi-box-arrow-up-right"></i> Fonte oficial</a><a class="btn primary" data-catalog-document target="_blank" rel="noopener" hidden><i class="bi bi-file-earmark-pdf"></i> Abrir ficha técnica</a><button class="btn secondary" type="button" data-modal-close>Fechar</button></div>
 </div></div></div>
 
-<div class="modal catalog-comparison-modal" id="catalog-comparison-modal" aria-hidden="true"><div class="modal-dialog catalog-comparison-dialog"><button class="modal-close" data-modal-close aria-label="Fechar comparação"><i class="bi bi-x-lg"></i></button><div class="modal-content"><span class="eyebrow blue">Comparador técnico</span><h2>Comparação de veículos</h2><p>As informações abaixo são apresentadas conforme os dados oficiais disponíveis para cada fabricante.</p><div class="comparison-table-wrap" data-comparison-table></div><div class="modal-actions"><button class="btn secondary" type="button" data-modal-close>Fechar comparação</button></div></div></div></div>
+<div class="modal catalog-comparison-modal" id="catalog-comparison-modal" aria-hidden="true"><div class="modal-dialog catalog-comparison-dialog"><button class="modal-close" data-modal-close aria-label="Fechar comparação"><i class="bi bi-x-lg"></i></button><div class="modal-content"><span class="eyebrow blue">Comparador técnico</span><h2>Comparação de veículos</h2><p>Especificações e preços da fabricante são separados das referências FIPE, que são parâmetros de mercado e não ofertas de compra. Confira ano-modelo, referência mensal e fonte de cada valor.</p><div class="comparison-table-wrap" data-comparison-table></div><div class="modal-actions"><button class="btn secondary" type="button" data-modal-close>Fechar comparação</button></div></div></div></div>

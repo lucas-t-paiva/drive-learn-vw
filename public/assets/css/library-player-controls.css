@@ -1,5 +1,31 @@
 .training-player-dialog{
     padding-top:52px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+    scrollbar-gutter:stable;
+}
+.training-player-dialog .training-player{flex:0 0 auto;min-height:0;aspect-ratio:16/9;max-height:60vh;max-height:60dvh;width:100%}
+.training-player-dialog .training-player video{object-fit:contain;max-height:60vh;max-height:60dvh}
+.training-player-dialog .training-detail{flex:0 0 auto;max-height:none;overflow:visible;grid-template-columns:minmax(0,1fr);align-items:start}
+.training-player-dialog .training-detail.has-feedback{grid-template-columns:minmax(0,1fr) minmax(280px,.8fr)}
+.training-player-dialog .training-copy,.training-player-dialog .training-feedback{min-width:0;padding:clamp(16px,2.5vw,28px);overflow-wrap:anywhere}
+.training-player-dialog .training-feedback[hidden]{display:none!important}
+.training-player-dialog .training-copy:only-child{grid-column:1/-1}
+.training-player-dialog .training-feedback textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:80px;font-size:16px}
+.training-player-dialog .training-feedback .btn{width:100%;white-space:normal;min-height:44px}
+.training-player-dialog .rating-buttons{flex-wrap:wrap;gap:4px}
+.training-player-dialog .rating-buttons button{width:44px;height:44px;font-size:1.65rem;flex:0 0 44px}
+.training-player-dialog .rating-buttons button:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+.training-player-dialog .watch-status{align-items:flex-start;line-height:1.5}
+.training-card.is-complete{border-color:#9acbb6}
+.training-card .training-complete{font-size:.73rem;padding:6px 9px;max-width:calc(100% - 76px);white-space:normal;text-align:left;box-shadow:0 2px 7px #001e5020}
+@media(max-width:900px){
+ .training-player-dialog .training-detail.has-feedback{grid-template-columns:minmax(0,1fr)}
+ .training-player-dialog .training-feedback{border-left:0;border-top:1px solid var(--line)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .training-player-dialog .training-player,.training-player-dialog .training-player video{max-height:72dvh}
 }
 .training-player-dialog::before{
     content:"Treinamento em reprodução";

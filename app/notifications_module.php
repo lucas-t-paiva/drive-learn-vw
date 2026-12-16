@@ -40,7 +40,7 @@ function load_header_notifications(): array
                 $withoutSheet=(int)$pdo->query("SELECT COUNT(*) FROM modelos m WHERE m.ativo=1 AND NOT EXISTS(SELECT 1 FROM modelo_documentos md WHERE md.modelo_id=m.id AND md.tipo='ficha_tecnica' AND md.ativo=1 AND (md.arquivo IS NOT NULL OR md.url_origem IS NOT NULL))")->fetchColumn();
                 if($withoutSheet>0)$items[]=notification_item('models_without_sheet_'.$withoutSheet,"{$withoutSheet} modelo(s) sem ficha técnica",'Vincule uma especificação oficial quando estiver disponível.','modelos','bi-file-earmark-x','info');
             }
-            if (can('reports','view')) {
+            if (is_master()) {
                 $feedbacks=(int)$pdo->query('SELECT COUNT(*) FROM feedbacks WHERE criado_em>=DATE_SUB(NOW(),INTERVAL 7 DAY)')->fetchColumn();
                 if($feedbacks>0)$items[]=notification_item('recent_feedbacks_'.$feedbacks,"{$feedbacks} avaliação(ões) recentes",'Feedbacks recebidos nos últimos sete dias.','relatorios','bi-chat-square-text','success');
             }

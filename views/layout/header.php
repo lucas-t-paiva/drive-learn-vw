@@ -18,7 +18,7 @@
         <?php if(can('technical_catalog')): ?><a class="<?= $route==='catalogo-tecnico'?'active':'' ?>" href="<?= url('catalogo-tecnico') ?>"><i class="bi bi-columns-gap"></i> Catálogo técnico</a><?php endif; ?>
         <?php if(can('benchmark')): ?><a class="<?= $route==='benchmark'?'active':'' ?>" href="<?= url('benchmark') ?>"><i class="bi bi-bounding-box-circles"></i> Benchmark</a><?php endif; ?>
         <?php if(can('service_desk')): ?><a class="<?= $route==='service-desk'?'active':'' ?>" href="<?= url('service-desk') ?>"><i class="bi bi-headset"></i> Service Desk</a><?php endif; ?>
-        <?php if(can('reports')): ?><a class="<?= $route==='relatorios'?'active':'' ?>" href="<?= url('relatorios') ?>"><i class="bi bi-bar-chart"></i> Relatórios</a><?php endif; ?>
+        <?php if(is_master()): ?><a class="<?= $route==='relatorios'?'active':'' ?>" href="<?= url('relatorios') ?>"><i class="bi bi-bar-chart"></i> Relatórios</a><?php endif; ?>
 
         <?php if(can('brands')||can('families')||can('models')||can('categories')||can('subcategories')||can('videos')||can('emission_standards')): ?><span class="nav-label">Base de treinamentos</span><?php endif; ?>
         <?php if(can('brands')): ?><a class="<?= $route==='marcas'?'active':'' ?>" href="<?= url('marcas') ?>"><i class="bi bi-tags"></i> Marcas</a><?php endif; ?>

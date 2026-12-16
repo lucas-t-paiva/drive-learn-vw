@@ -298,6 +298,7 @@ document.querySelectorAll('.modal select[multiple]').forEach(select=>{
  select.addEventListener('change',sync);select.form?.addEventListener('reset',()=>setTimeout(()=>{search.value='';[...select.options].forEach(option=>option.hidden=false);sync();}));select._refreshSearchable=sync;sync();
 });
 searchableTargets.push(['#catalog-fipe-modal select','Pesquisar opções...']);
+searchableTargets.push(['.report-master-filters select','Pesquisar opções...']);
 document.querySelector('[data-fipe-open]')?.addEventListener('click',()=>openModal('#catalog-fipe-modal'));
 searchableTargets.forEach(([selector,placeholder])=>document.querySelectorAll(selector).forEach(select=>enhanceSearchableSelect(select,placeholder)));
 let filterRefresh;new MutationObserver(records=>{if(!records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('form,.panel,.table-filters')||n.querySelector?.('.table-filters')))))return;clearTimeout(filterRefresh);filterRefresh=setTimeout(labelFilters,0);}).observe(document.querySelector('main')||document.body,{childList:true,subtree:true});

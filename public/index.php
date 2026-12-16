@@ -479,6 +479,7 @@ $pages = [
 $selected = $pages[$route] ?? null;
 if (!$selected) { http_response_code(404); $selected = ['not-found','Página não encontrada']; }
 [$resource, $pageTitle] = $selected;
+if ($resource === 'reports' && !is_master()) { http_response_code(403); $resource = 'forbidden'; $pageTitle = 'Acesso exclusivo do Master'; }
 if ($resource === 'ai_quote' && !is_master()) { http_response_code(403); $resource = 'forbidden'; $pageTitle = 'Acesso restrito'; }
 if ($resource === 'assistant_settings' && !is_master()) { http_response_code(403); $resource = 'forbidden'; $pageTitle = 'Acesso restrito'; }
 if ($resource !== 'not-found' && !can($resource, 'view')) { http_response_code(403); $resource = 'forbidden'; $pageTitle = 'Acesso restrito'; }
